@@ -5,21 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTransition, useActionState, useEffect } from "react";
 import { VariableDataType } from "@/features/variables/types";
-import { CreateQuotaDTO, QuotaDefinition } from "@/features/quotas/types";
-import { createQuota } from "@/features/quotas/services";
+import { CreateQuotaDTO } from "@/features/quotas/types";
+import { createQuotaAction } from "@/features/quotas/actions/create-quota-action";
+import { CreateQuotaValues } from "@/features/quotas/schemas/quota-schema";
+import QuotaExpressionPreview from "./quota-expression-preview";
+import useQuotaForm from "../hooks/use-quota-form";
 import RuleBuilder from "./rule-builder";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Sliders } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import QuotaExpressionPreview from "./quota-expression-preview";
 
 interface CreateQuotaFormProps {
   variables: VariableDataType[];
@@ -30,16 +26,29 @@ export default function CreateQuotaForm({ variables }: CreateQuotaFormProps) {
   const [isPending, startTransition] = useTransition();
 
   // Form State
-  const [description, setDescription] = useState("");
-  const [isActive, setIsActive] = useState(true);
-  const [definition, setDefinition] = useState<QuotaDefinition>({
-    combinator: "and",
-    rules: [],
+  const { state: formState, actions: formActions } = useQuotaForm();
+  const { description, isActive, definition } = formState;
+
+  // Server Action
+  const [state, action] = useActionState(createQuotaAction, {
+    success: false,
   });
+
+  // Effect to handle success
+  useEffect(() => {
+    if (state.success) {
+      toast.success(state.message || "Quota créé avec succès");
+      router.push("/quotas");
+      router.refresh();
+    } else if (state.message && !state.success) {
+      toast.error(state.message);
+    }
+  }, [state.success, state.message, router]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Client-side quick checks
     if (definition.rules.length === 0) {
       toast.error("Définition incomplète", {
         description: "Veuillez ajouter au moins une condition pour ce quota.",
@@ -47,36 +56,13 @@ export default function CreateQuotaForm({ variables }: CreateQuotaFormProps) {
       return;
     }
 
-    if (description.trim().length < 3) {
-      toast.error("Description invalide", {
-        description: "La description doit contenir au moins 3 caractères.",
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      try {
-        const payload: CreateQuotaDTO = {
-          description,
-          is_active: isActive,
-          definition,
-        };
-
-        await createQuota(payload);
-
-        toast.success("Quota créé", {
-          description:
-            "Le nouveau modèle de quota a été enregistré avec succès.",
-        });
-
-        router.push("/quotas"); // Assuming listing page exists or will exist
-        router.refresh();
-      } catch (error) {
-        console.error(error);
-        toast.error("Erreur", {
-          description: "Une erreur est survenue lors de la création du quota.",
-        });
-      }
+    startTransition(() => {
+      const payload: CreateQuotaDTO = {
+        description,
+        is_active: isActive,
+        definition,
+      };
+      action(payload);
     });
   };
 
@@ -94,10 +80,19 @@ export default function CreateQuotaForm({ variables }: CreateQuotaFormProps) {
               <Input
                 id="description"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) =>
+                  formActions.onDescriptionChange(e.target.value)
+                }
                 placeholder="Ex: Femmes 18-25 ans à Dakar"
                 required
+                disabled={isPending}
+                aria-invalid={!!state.errors?.description}
               />
+              {state.errors?.description && (
+                <p className="text-xs text-red-500">
+                  {state.errors.description}
+                </p>
+              )}
               <p className="text-sm text-muted-foreground">
                 Donnez un nom clair qui décrit la population ciblée.
               </p>
@@ -115,14 +110,15 @@ export default function CreateQuotaForm({ variables }: CreateQuotaFormProps) {
               <Switch
                 id="is_active"
                 checked={isActive}
-                onCheckedChange={setIsActive}
+                onCheckedChange={formActions.onIsActiveChange}
+                disabled={isPending}
               />
             </div>
           </CardContent>
         </Card>
 
         {/* Constructeur de Règles */}
-        <Card>
+        <Card className={state.errors?.definition ? "border-red-500" : ""}>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <Sliders className="h-5 w-5" />
@@ -133,13 +129,16 @@ export default function CreateQuotaForm({ variables }: CreateQuotaFormProps) {
             <RuleBuilder
               variables={variables}
               value={definition}
-              onChange={setDefinition}
+              onChange={formActions.onDefinitionChange}
             />
 
             <QuotaExpressionPreview
               definition={definition}
               variables={variables}
             />
+            {state.errors?.definition && (
+              <p className="text-xs text-red-500">{state.errors.definition}</p>
+            )}
           </CardContent>
         </Card>
       </div>

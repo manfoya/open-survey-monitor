@@ -14,7 +14,7 @@ export default function VariablesLayout({
         <div className="container mx-auto py-6 max-w-4xl">
           <ErrorState
             title="Accès refusé"
-            message="Seuls les directeurs peuvent gérer les variables."
+            message="Seuls un directeur peut gérer les variables."
             primaryAction={{ label: "Retour à l'accueil", href: "/overview" }}
             showRefresh={false}
           />
