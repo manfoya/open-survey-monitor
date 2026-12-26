@@ -11,6 +11,7 @@ env/
 # Variables d'environnement
 .env
 .env.*
+!.env.example
 
 # Base de données locales
 *.sqlite3
