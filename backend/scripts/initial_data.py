@@ -20,24 +20,30 @@ def init_db(db: Session):
     """
     Sert à créer les données minimales pour que l'application démarre.
     """
-    # 1. On vérifie d'abord si ça existe avant de créer,
+    # 1. On vérifie d'abord si un compte existe avant de créer,
     # cela permet de relancer le script 10 fois sans créer 10 erreurs ou doublons.
-    user = db.query(User).filter(User.username == "admin").first()
-    
-    if not user:
-        print("Création du Super Admin (Directeur)...")
-        user = User(
-            username="admin",
-            password_hash=get_password_hash("admin123"), # standard pour le code et le test mais à changer en prod
-            role=RoleEnum.directeur,
-            cspro_code=None # Un directeur n'enquête pas
+    if db.query(User).first():
+        print("Un compte existe déjà. Rien à faire.")
+        return
+
+    username = os.getenv("FIRST_USER_USERNAME", "").strip()
+    password = os.getenv("FIRST_USER_PASSWORD", "")
+    if not username or not password.strip():
+        sys.exit(
+            "Erreur : la base ne contient aucun compte. Définissez "
+            "FIRST_USER_USERNAME et FIRST_USER_PASSWORD dans le fichier .env."
         )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-        print("Directeur créé ! Login: 'admin' / Pass: 'admin123'")
-    else:
-        print("Le Directeur existe déjà. Rien à faire.")
+
+    print("Création du premier compte (Directeur)...")
+    user = User(
+        username=username,
+        password_hash=get_password_hash(password),
+        role=RoleEnum.directeur,
+        cspro_code=None # Un directeur n'enquête pas
+    )
+    db.add(user)
+    db.commit()
+    print("Directeur créé !")
 
 def init_global_settings(db: Session):
     """

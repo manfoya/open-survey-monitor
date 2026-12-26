@@ -26,6 +26,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-survey_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans le fichier .env}@db:5432/${POSTGRES_DB:-open_survey_monitor}
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY doit être définie dans le fichier .env}
+      # Utilisées uniquement tant qu'aucun compte n'existe
+      FIRST_USER_USERNAME: ${FIRST_USER_USERNAME:-}
+      FIRST_USER_PASSWORD: ${FIRST_USER_PASSWORD:-}
       # Add other environment variables here as needed, or use an env_file
     depends_on:
       db:
