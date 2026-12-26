@@ -24,6 +24,11 @@ if not SECRET_KEY:
         "La variable d'environnement SECRET_KEY est obligatoire. "
         "Définissez-la dans le fichier .env (ex. : openssl rand -hex 32)."
     )
+if len(SECRET_KEY) < 32:
+    raise RuntimeError(
+        "La variable d'environnement SECRET_KEY doit contenir au moins 32 caractères. "
+        "Générez-en une avec : openssl rand -hex 32"
+    )
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "720"))
 

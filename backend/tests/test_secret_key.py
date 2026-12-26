@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from tests.conftest import BACKEND_DIR
+from tests.conftest import BACKEND_DIR, TEST_SECRET_KEY
 
 # load_dotenv est neutralisé pour qu'un .env local ne fournisse pas la clé.
 IMPORT_APP = "import dotenv; dotenv.load_dotenv = lambda *a, **k: False; import app.main"
@@ -32,7 +32,16 @@ def test_backend_refuses_to_start_without_secret_key(secret_key):
     assert "SECRET_KEY est obligatoire" in result.stderr
 
 
-def test_backend_starts_with_secret_key():
-    result = import_app("cle-fictive-reservee-aux-tests")
+@pytest.mark.parametrize("secret_key", ["x" * 31, "  " + "x" * 31 + "  "])
+def test_backend_refuses_a_short_secret_key(secret_key):
+    result = import_app(secret_key)
+
+    assert result.returncode != 0
+    assert "au moins 32 caractères" in result.stderr
+
+
+@pytest.mark.parametrize("secret_key", ["x" * 32, TEST_SECRET_KEY])
+def test_backend_starts_with_a_long_enough_secret_key(secret_key):
+    result = import_app(secret_key)
 
     assert result.returncode == 0, result.stderr
