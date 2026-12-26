@@ -25,6 +25,7 @@ services:
     container_name: survey_backend_prod
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-survey_user}:${POSTGRES_PASSWORD:-survey_password_prod}@db:5432/${POSTGRES_DB:-open_survey_monitor}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY doit être définie dans le fichier .env}
       # Add other environment variables here as needed, or use an env_file
     depends_on:
       db:

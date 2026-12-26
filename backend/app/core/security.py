@@ -17,10 +17,13 @@ pwd_context = CryptContext(
     bcrypt__rounds=12
 )
 
-# Si la variable d'environnement n'existe pas, le code plante ou utilise une clé faible.
-# En production, il est important que SECRET_KEY soit chargé depuis le .env.
-# On va juste mettre ceci par defaut au cas où le .env manque
-SECRET_KEY = os.getenv("SECRET_KEY", "une_cle_par_defaut_si_env_n_existe_pas")
+# Sans clé secrète, les jetons pourraient être forgés : on refuse de démarrer.
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    raise RuntimeError(
+        "La variable d'environnement SECRET_KEY est obligatoire. "
+        "Définissez-la dans le fichier .env (ex. : openssl rand -hex 32)."
+    )
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "720"))
 
