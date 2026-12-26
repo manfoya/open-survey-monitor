@@ -12,13 +12,15 @@ TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL", "postgresql://postgres@localhost:5433/osm_test"
 )
 
+TEST_SECRET_KEY = "cle-fictive-reservee-aux-tests-uniquement"
+
 # Les tests effacent la base : on refuse tout ce qui n'est pas une base de test.
 if not (make_url(TEST_DATABASE_URL).database or "").endswith("_test"):
     raise pytest.UsageError("Le nom de la base de TEST_DATABASE_URL doit finir par _test.")
 
 # Défini avant tout import de l'application (load_dotenv n'écrase pas ces valeurs).
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ["SECRET_KEY"] = "cle-fictive-reservee-aux-tests"
+os.environ["SECRET_KEY"] = TEST_SECRET_KEY
 os.environ["ALGORITHM"] = "HS256"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
 
