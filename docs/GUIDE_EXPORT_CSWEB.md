@@ -38,12 +38,14 @@ Dans l'onglet "Items" ou "Attributes" :
 *   Cochez "Multiple Items" -> "As Separate Records" si vous avez des boucles (ex: liste des membres du ménage), sinon "Single Record" pour aplatir (recommandé pour la table principale).
 
 ### 5. Connexion à MySQL (Destination)
+
+> Les valeurs ci-dessous sont des exemples fictifs : remplacez-les par les vôtres et ne les commitez jamais.
 CSPro va vous demander la "Connection String" ou les paramètres :
 
-*   **Server** : `193.203.168.147` (votre IP Hostinger)
-*   **User** : `u100076301_enq2026`
-*   **Password** : `Enq20252026`
-*   **Database** : `u100076301_enq2026`
+*   **Server** : `203.0.113.10` (votre IP Hostinger)
+*   **User** : `u000000000_exemple`
+*   **Password** : `mot_de_passe_fictif`
+*   **Database** : `u000000000_exemple`
 *   **Table Name** : Donnez un nom clair (ex: `DATA_2025_V1`).
 
 ### 6. Lancer l'Export
