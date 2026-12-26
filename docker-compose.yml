@@ -29,6 +29,7 @@ services:
       # Utilisées uniquement tant qu'aucun compte n'existe
       FIRST_USER_USERNAME: ${FIRST_USER_USERNAME:-}
       FIRST_USER_PASSWORD: ${FIRST_USER_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       # Add other environment variables here as needed, or use an env_file
     depends_on:
       db:

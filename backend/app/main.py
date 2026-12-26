@@ -1,5 +1,7 @@
 # backend/app/main.py
 
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys
@@ -11,7 +13,12 @@ app = FastAPI(
 )
 
 # configuration cors
-origins = ["*"]
+# Origines autorisées, séparées par des virgules dans CORS_ORIGINS
+origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+] or ["http://localhost:3000"]
 
 app.add_middleware(
     CORSMiddleware,
