@@ -1,0 +1,19 @@
+# Secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Environnements virtuels
+**/venv
+**/.venv
+
+# Dépendances, builds et caches
+**/node_modules
+.next
+out
+build
+coverage
+**/*.tsbuildinfo
+**/.cache
+**/__pycache__
+**/*.log

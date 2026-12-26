@@ -1,0 +1,17 @@
+# Secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Environnements virtuels
+**/venv
+**/.venv
+**/env
+
+# Caches
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/node_modules
