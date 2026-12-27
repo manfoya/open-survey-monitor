@@ -241,3 +241,16 @@ export type VariableDeQuota = {
   operateurs: string[];
   modalites: { valeur: string; libelle: string }[];
 };
+
+export type Message = {
+  id: number;
+  expediteur: string;
+  cible: "tous" | "niveau" | "membre";
+  cible_nom: string | null;
+  titre: string;
+  contenu: string;
+  envoye_le: string;
+  envoye_par_moi: boolean;
+};
+
+export type PageMessages = { total: number; page: number; taille: number; elements: Message[] };

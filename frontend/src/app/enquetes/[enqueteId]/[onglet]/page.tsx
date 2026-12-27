@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Bouton, Interdit, TitreDePage } from "@/composants/ui";
+import { Interdit, TitreDePage } from "@/composants/ui";
 import { contexte } from "@/lib/contexte";
-import { ONGLETS, PARTIES_REGLAGES, peut } from "@/lib/droits";
+import { ONGLETS, PARTIES_REGLAGES } from "@/lib/droits";
 
 /** Les pages des étapes 5D et 5E, qui les remplaceront une à une. */
 export default async function PageAVenir({
@@ -48,15 +48,7 @@ export default async function PageAVenir({
 
   return (
     <main className="p-4 tab:p-6">
-      <TitreDePage
-        action={
-          onglet === "messages" && peut(ctx.moi, "envoyer_messages") ? (
-            <Bouton disabled>Écrire un message</Bouton>
-          ) : null
-        }
-      >
-        {page.nom}
-      </TitreDePage>
+      <TitreDePage>{page.nom}</TitreDePage>
       {parties}
       <p className="mt-4">Bientôt disponible.</p>
     </main>
