@@ -216,7 +216,7 @@ Toutes les heures et tous les jours sont ceux du fuseau de l'enquête. Le jour d
 | `max_par_jour` (maximum) | dans les premières de la journée de l'agent | en trop, ou agent ou jour inconnu |
 | `doublon` | première reçue parmi les soumissions aux mêmes réponses | copie d'une soumission reçue avant |
 
-- Doublon : sur les soumissions complètes et non supprimées d'une même enquête, aux réponses exactement identiques. L'ordre est celui de réception. La copie porte l'identifiant de la première, même si celle-ci a été rejetée à la main.
+- Doublon : sur les soumissions complètes et non supprimées d'une même enquête, aux réponses exactement identiques. L'ordre est celui de réception. La copie porte l'identifiant de la première, même si celle-ci a été rejetée à la main. Cet identifiant n'est montré qu'à une personne qui a accès à la première ; les autres voient seulement qu'il y a un doublon.
 - Zones utilisées : celles du membre, sinon celles de son chef le plus proche qui en a, actives à la date de l'entretien.
 - Affectation : `est_active` à faux l'annule pour toutes les dates. Pour la terminer sans toucher au passé, on met une `date_fin`.
 - Maximum par jour : par membre, sinon par code agent, sur les soumissions complètes et non supprimées. L'ordre est l'heure de début, puis `id_source`. Les soumissions en trop sont `a_evaluer`, jamais `echoue`. S'il y a dépassement, une soumission sans heure de début est `a_evaluer` et ne prend pas de rang. Une soumission décidée à la main garde son rang.
