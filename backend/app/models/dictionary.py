@@ -21,7 +21,7 @@ class Variable(Base):
     Source de vérité pour le Query Builder.
     Définit quelles variables sont disponibles et comment les afficher.
     """
-    __tablename__ = "variables"
+    __tablename__ = "ancien_variables"
 
     id = Column(Integer, primary_key=True, index=True)
     
@@ -66,11 +66,11 @@ class Modalite(Base):
     Les options prédéfinies pour les variables de type LIST.
     Sert à alimenter les dropdowns du Query Builder.
     """
-    __tablename__ = "modalites"
+    __tablename__ = "ancien_modalites"
 
     id = Column(Integer, primary_key=True, index=True)
     
-    variable_id = Column(Integer, ForeignKey("variables.id"), nullable=False)
+    variable_id = Column(Integer, ForeignKey("ancien_variables.id"), nullable=False)
     
     # La valeur technique stockée (ex: "1", "M", "DAK")
     value = Column(String, nullable=False)
