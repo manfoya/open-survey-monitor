@@ -22,6 +22,7 @@ const TAILLE = 50;
 
 const ECHECS_EXPORT: Record<string, string> = {
   refus: "Vos droits ne permettent pas d'exporter les fiches.",
+  demo: "Démonstration : rien n'est enregistré.",
   trop: "Export refusé : trop de fiches ou dates incohérentes. Filtrez la période.",
   panne: "L'export a échoué, réessayez.",
 };

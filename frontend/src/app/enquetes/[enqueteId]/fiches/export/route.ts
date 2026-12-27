@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { enDemo } from "@/lib/demo";
 import { lireFiltres, ecrireFiltres, parametresApi } from "@/lib/filtres";
 import { API_URL, COOKIE_JETON } from "@/lib/session";
 
@@ -22,7 +23,7 @@ export async function GET(
   if (!jeton) return aller("/connexion");
 
   const filtres = lireFiltres(Object.fromEntries(request.nextUrl.searchParams));
-  const echec = (motif: "refus" | "trop" | "panne") =>
+  const echec = (motif: "refus" | "demo" | "trop" | "panne") =>
     aller(`/enquetes/${enqueteId}/fiches${ecrireFiltres(filtres, { export: motif })}`);
 
   let reponse: Response;
@@ -42,7 +43,8 @@ export async function GET(
   if (reponse.status === 401) return aller("/deconnexion?motif=session");
   if (!reponse.ok) {
     await reponse.body?.cancel();
-    return echec(reponse.status === 403 ? "refus" : reponse.status === 400 ? "trop" : "panne");
+    if (reponse.status === 403) return echec((await enDemo()) ? "demo" : "refus");
+    return echec(reponse.status === 400 ? "trop" : "panne");
   }
 
   const entetes = new Headers({ "Cache-Control": "no-store" });
