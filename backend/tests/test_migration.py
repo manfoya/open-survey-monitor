@@ -9,7 +9,9 @@ from tests.conftest import BACKEND_DIR
 
 REVISION = "a1f3c9d27b40"
 PRECEDENTE = "684e78f11427"
-NOUVELLES_TABLES = {"enquetes", "niveaux", "membres"}
+NOUVELLES_TABLES = {
+    "enquetes", "niveaux", "membres", "variables", "modalites", "soumissions", "synchros",
+}
 
 
 def alembic(*args):
@@ -30,7 +32,10 @@ def test_migration_down_and_up(db, database):
     try:
         alembic("downgrade", PRECEDENTE)
 
-        assert not NOUVELLES_TABLES & set(inspect(database).get_table_names())
+        # variables et modalites reprennent leur place : ce sont les anciennes.
+        restantes = NOUVELLES_TABLES & set(inspect(database).get_table_names())
+        assert restantes == {"variables", "modalites"}
+        assert "slug" in {c["name"] for c in inspect(database).get_columns("variables")}
         with database.connect() as conn:
             comptes = {
                 ligne.username: ligne

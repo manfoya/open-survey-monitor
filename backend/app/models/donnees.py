@@ -1,0 +1,139 @@
+# backend/app/models/donnees.py
+"""Variables, soumissions et synchros des enquêtes."""
+
+import enum
+
+from sqlalchemy import (
+    Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, ForeignKeyConstraint,
+    Index, Integer, String, Text, UniqueConstraint, func, text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import relationship
+
+from app.core.database import Base
+
+
+class Fonction(str, enum.Enum):
+    date = "date"
+    debut = "debut"
+    fin = "fin"
+    latitude = "latitude"
+    longitude = "longitude"
+    agent = "agent"
+    statut = "statut"
+
+
+class StatutSoumission(str, enum.Enum):
+    complet = "complet"
+    partiel = "partiel"
+    refus = "refus"
+
+
+class EtatSynchro(str, enum.Enum):
+    en_attente = "en_attente"
+    en_cours = "en_cours"
+    reussie = "reussie"
+    echec = "echec"
+
+
+class OrigineSynchro(str, enum.Enum):
+    manuelle = "manuelle"
+    planifiee = "planifiee"
+
+
+class VariableEnquete(Base):
+    __tablename__ = "variables"
+    __table_args__ = (
+        UniqueConstraint("enquete_id", "nom_source", name="uq_variables_enquete_nom"),
+        # Une fonction n'est portée que par une variable.
+        Index(
+            "uq_variables_enquete_fonction", "enquete_id", "fonction", unique=True,
+            postgresql_where=text("fonction IS NOT NULL"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
+    nom_source = Column(String, nullable=False)
+    libelle = Column(String, nullable=False)
+    type = Column(String, nullable=False)
+    fonction = Column(String, nullable=True)
+    format_date = Column(String, nullable=True)
+    valeurs_statut = Column(JSONB(none_as_null=True), nullable=True)
+    absente_de_la_source = Column(Boolean, nullable=False, default=False, server_default="false")
+
+    modalites = relationship(
+        "ModaliteEnquete", order_by="ModaliteEnquete.ordre", cascade="all, delete-orphan"
+    )
+
+
+class ModaliteEnquete(Base):
+    __tablename__ = "modalites"
+    __table_args__ = (
+        UniqueConstraint("variable_id", "valeur", name="uq_modalites_variable_valeur"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    variable_id = Column(Integer, ForeignKey("variables.id", ondelete="CASCADE"), nullable=False)
+    valeur = Column(String, nullable=False)
+    libelle = Column(String, nullable=False)
+    ordre = Column(Integer, nullable=False, default=0, server_default="0")
+
+
+class Soumission(Base):
+    __tablename__ = "soumissions"
+    __table_args__ = (
+        UniqueConstraint("enquete_id", "id_source", name="uq_soumissions_enquete_source"),
+        ForeignKeyConstraint(
+            ["membre_id", "enquete_id"], ["membres.id", "membres.enquete_id"],
+            name="fk_soumissions_membre_enquete",
+        ),
+        Index("ix_soumissions_enquete_membre", "enquete_id", "membre_id"),
+        Index("ix_soumissions_enquete_code", "enquete_id", "code_agent"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
+    id_source = Column(String, nullable=False)
+    membre_id = Column(Integer, nullable=True)
+    code_agent = Column(String, nullable=True)
+    statut = Column(Enum(StatutSoumission), nullable=True)
+    debut = Column(DateTime(timezone=True), nullable=True)
+    fin = Column(DateTime(timezone=True), nullable=True)
+    date_entretien = Column(Date, nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    reponses = Column(JSONB, nullable=False)
+    supprimee_le = Column(DateTime(timezone=True), nullable=True)
+
+
+class Synchro(Base):
+    __tablename__ = "synchros"
+    __table_args__ = (
+        Index(
+            "uq_synchros_enquete_active", "enquete_id", unique=True,
+            postgresql_where=text("etat IN ('en_attente', 'en_cours')"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
+    origine = Column(Enum(OrigineSynchro), nullable=False)
+    etat = Column(
+        Enum(EtatSynchro), nullable=False,
+        default=EtatSynchro.en_attente, server_default=EtatSynchro.en_attente.value,
+    )
+    demandee_le = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    demandee_par = Column(Integer, ForeignKey("users.id"), nullable=True)
+    debut = Column(DateTime(timezone=True), nullable=True)
+    fin = Column(DateTime(timezone=True), nullable=True)
+    lues = Column(Integer, nullable=False, default=0, server_default="0")
+    ajoutees = Column(Integer, nullable=False, default=0, server_default="0")
+    modifiees = Column(Integer, nullable=False, default=0, server_default="0")
+    supprimees = Column(Integer, nullable=False, default=0, server_default="0")
+    # Nombre de lignes lues qui révèlent un réglage à corriger.
+    statuts_non_declares = Column(Integer, nullable=False, default=0, server_default="0")
+    codes_inconnus = Column(Integer, nullable=False, default=0, server_default="0")
+    dates_illisibles = Column(Integer, nullable=False, default=0, server_default="0")
+    gps_illisibles = Column(Integer, nullable=False, default=0, server_default="0")
+    erreur = Column(Text, nullable=True)

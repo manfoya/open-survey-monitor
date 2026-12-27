@@ -4,9 +4,9 @@ import enum
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Column, DateTime, Enum, ForeignKey,
-    ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, text,
+    ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -44,6 +44,9 @@ TOUS_LES_DROITS = [droit.value for droit in Droit]
 
 class Enquete(Base):
     __tablename__ = "enquetes"
+    __table_args__ = (
+        CheckConstraint("synchro_intervalle_minutes >= 15", name="ck_enquetes_intervalle"),
+    )
 
     id = Column(Integer, primary_key=True)
     nom = Column(String, nullable=False)
@@ -55,6 +58,10 @@ class Enquete(Base):
         String, nullable=False, default=FUSEAU_PAR_DEFAUT, server_default=FUSEAU_PAR_DEFAUT
     )
     type_source = Column(Enum(TypeSource), nullable=False)
+    config_source = Column(JSONB(none_as_null=True), nullable=True)
+    # Chiffré avec SOURCE_SECRET_KEY, jamais renvoyé par l'API.
+    secret_source = Column(Text, nullable=True)
+    synchro_intervalle_minutes = Column(Integer, nullable=True)
 
     niveaux = relationship("Niveau", order_by="Niveau.position", viewonly=True)
 
