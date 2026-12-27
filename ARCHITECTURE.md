@@ -105,7 +105,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `enquetes` | nom, statut (preparation, active, terminee), fuseau_horaire, type_source, config_source (JSONB), secret_source (chiffré), synchro_intervalle_minutes |
 | `niveaux` | enquete_id, position, nom, droits, multi_enquetes |
 | `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent, retire_le |
-| `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source |
+| `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source, repetee |
 | `modalites` | variable_id, valeur, libelle, ordre |
 | `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), supprimee_le, validite (valide, invalide, a_evaluer ou vide), reponses_changees_depuis_rejet |
 | `regles` | enquete_id, type, active, parametres |
@@ -146,6 +146,8 @@ Tous les connecteurs offrent les mêmes fonctions :
 - `tester_connexion()` : dit si la source répond.
 - `lister_variables()` : renvoie les variables du questionnaire.
 - `lire_soumissions()` : renvoie toutes les soumissions, brutes, par lots et dans un ordre fixe.
+
+Chaque variable a un type parmi `texte`, `nombre`, `liste`, `choix_multiple` (la réponse est une liste de codes), `date` et `heure` : les connecteurs n'en utilisent pas d'autres. Ils signalent aussi les variables répétées dans un même questionnaire (`repetee`). Les variables `date` et `heure` peuvent avoir un format, comme celles qui ont une fonction date, début ou fin.
 
 La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une étape commune, grâce à la `fonction` donnée à chaque variable.
 

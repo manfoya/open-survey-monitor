@@ -187,6 +187,7 @@ class VariableOut(BaseModel):
     format_date: Optional[str]
     valeurs_statut: Optional[dict[str, list[str]]]
     absente_de_la_source: bool
+    repetee: bool
     modalites: list[ModaliteOut]
 
 
