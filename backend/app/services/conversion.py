@@ -137,7 +137,9 @@ class Conversion:
     anomalies: set = field(default_factory=set)
 
 
-def convertir(reponses: dict, variables: list, fuseau: str) -> Conversion:
+def convertir(
+    reponses: dict, variables: list, fuseau: str, partielle: bool = False
+) -> Conversion:
     zone = ZoneInfo(fuseau)
     par_fonction = {v.fonction: v for v in variables if v.fonction}
     anomalies = set()
@@ -180,6 +182,9 @@ def convertir(reponses: dict, variables: list, fuseau: str) -> Conversion:
         )
         if colonnes["statut"] is None:
             anomalies.add("statut_non_declare")
+    # La marque de la source l'emporte, sauf sur un refus déclaré.
+    if partielle and colonnes["statut"] != "refus":
+        colonnes["statut"] = "partiel"
 
     textes = brut("latitude"), brut("longitude")
     if textes != (None, None):

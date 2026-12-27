@@ -17,6 +17,8 @@ class SourceFictive(Connecteur):
     # Contenu de la source, remis à zéro par la fixture `source`.
     variables: list = []
     lignes: list = []
+    # Identifiants que la source dit partiels.
+    partielles: frozenset = frozenset()
     taille_lot = 1000
     panne_apres = None
     erreur = None
@@ -36,7 +38,10 @@ class SourceFictive(Connecteur):
         for debut in range(0, len(lignes), self.taille_lot):
             if self.panne_apres is not None and debut >= self.panne_apres:
                 raise ErreurSource("Connexion coupée pendant la lecture.")
-            yield [SoumissionSource(i, dict(r)) for i, r in lignes[debut:debut + self.taille_lot]]
+            yield [
+                SoumissionSource(i, dict(r), i in self.partielles)
+                for i, r in lignes[debut:debut + self.taille_lot]
+            ]
             if type(self).pendant_la_lecture:
                 type(self).pendant_la_lecture()
 

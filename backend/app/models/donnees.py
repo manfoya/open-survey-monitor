@@ -123,6 +123,8 @@ class Soumission(Base):
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
     reponses = Column(JSONB, nullable=False)
+    # Ce que dit la source ; le statut en découle avec les réponses.
+    partielle = Column(Boolean, nullable=False, default=False, server_default="false")
     supprimee_le = Column(DateTime(timezone=True), nullable=True)
     # Vide si la soumission n'est pas complète ou a été supprimée.
     validite = Column(Enum(Validite), nullable=True)

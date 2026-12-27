@@ -36,7 +36,9 @@ def reconvertir(db: Session, enquete: Enquete):
     db.flush()
     variables = lister_variables(db, enquete.id)
     for soumission in db.query(Soumission).filter(Soumission.enquete_id == enquete.id):
-        colonnes = convertir(soumission.reponses, variables, enquete.fuseau_horaire).colonnes
+        colonnes = convertir(
+            soumission.reponses, variables, enquete.fuseau_horaire, soumission.partielle
+        ).colonnes
         for nom, valeur in colonnes.items():
             setattr(soumission, nom, valeur)
     rattacher(db, enquete.id)

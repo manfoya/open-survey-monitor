@@ -107,7 +107,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent, retire_le |
 | `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source, repetee |
 | `modalites` | variable_id, valeur, libelle, ordre |
-| `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), supprimee_le, validite (valide, invalide, a_evaluer ou vide), reponses_changees_depuis_rejet |
+| `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), partielle, supprimee_le, validite (valide, invalide, a_evaluer ou vide), reponses_changees_depuis_rejet |
 | `regles` | enquete_id, type, active, parametres |
 | `controles` | soumission_id, type_regle, resultat, valeur |
 | `evaluations` | soumission_id, membre_id (qui décide), decision (validee, rejetee), motif, decide_le, problemes (acceptés), reponses_empreinte |
@@ -147,6 +147,8 @@ Tous les connecteurs offrent les mêmes fonctions :
 - `lister_variables()` : renvoie les variables du questionnaire.
 - `lire_soumissions()` : renvoie toutes les soumissions, brutes, par lots et dans un ordre fixe.
 
+`reponses` ne contient que les réponses aux variables du questionnaire, sans horloge, version ni autre champ technique de la source : sinon la règle doublon ne reconnaît plus deux questionnaires identiques. Un connecteur signale à part un questionnaire non terminé (`partielle`).
+
 Chaque variable a un type parmi `texte`, `nombre`, `liste`, `choix_multiple` (la réponse est une liste de codes), `date` et `heure` : les connecteurs n'en utilisent pas d'autres. Ils signalent aussi les variables répétées dans un même questionnaire (`repetee`). Les variables `date` et `heure` peuvent avoir un format, comme celles qui ont une fonction date, début ou fin.
 
 La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une étape commune, grâce à la `fonction` donnée à chaque variable.
@@ -165,7 +167,7 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 - Dates sans format précisé : `AAAA-MM-JJ`, `AAAAMMJJ` ou date et heure ISO, avec ou sans fuseau. Sans fuseau, c'est celui de l'enquête.
 - Heures : `1430` donne 14:30, `930` donne 09:30. Une heure seule sans date d'entretien reste vide. Une fin antérieure au début n'est pas corrigée.
 - GPS : 0,0 compte comme absent.
-- Statut : le responsable indique les valeurs qui veulent dire complet, partiel ou refus. Une valeur non déclarée donne un statut vide. Sans variable de statut, tout est complet.
+- Statut : le responsable indique les valeurs qui veulent dire complet, partiel ou refus. Une valeur non déclarée donne un statut vide. Sans variable de statut, tout est complet. Un questionnaire que la source dit non terminé est partiel sans aucun réglage, sauf si un refus est déclaré.
 - Changer une fonction, un format ou le fuseau de l'enquête reconvertit les soumissions et relance les contrôles, sans retélécharger.
 
 ### Connecteur CSPro
