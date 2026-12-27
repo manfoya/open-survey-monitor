@@ -40,7 +40,9 @@ def login_for_access_token(
     # Le 'subject' est l'identifiant unique dans le token. Ici on utilise le username.
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        subject=user.username, expires_delta=access_token_expires
+        subject=user.username,
+        password_hash=user.password_hash,
+        expires_delta=access_token_expires
     )
     
     # 4. Réponse

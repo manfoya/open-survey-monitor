@@ -36,6 +36,7 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 
 ### Mots de passe et jetons
 - Un mot de passe fait 8 caractères minimum et 72 octets maximum, partout où on en crée un.
+- Changer un mot de passe rend invalides les jetons déjà émis pour ce compte.
 
 ### Niveaux
 - Chaque enquête définit ses propres niveaux : 2 à 5, avec des noms libres.

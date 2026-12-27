@@ -1,8 +1,12 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from jose import jwt
+
+from app.core.security import SECRET_KEY
 from app.main import app
 from app.models.users import User
+from tests.fabriques import admin, entetes
 from scripts.initial_data import init_db
 
 LOGIN_URL = "/api/v1/auth/login"
@@ -59,3 +63,26 @@ def test_token_of_a_deactivated_account_is_refused(client, db, first_user_env):
     db.commit()
 
     assert client.get("/api/v1/users/me", headers=headers).status_code == 401
+
+
+def test_changing_the_password_invalidates_issued_tokens(client, db, first_user_env):
+    ancien = client.post(LOGIN_URL, data=first_user_env).json()["access_token"]
+    headers = {"Authorization": f"Bearer {ancien}"}
+    moi = client.get("/api/v1/users/me", headers=headers).json()
+    autre = entetes(admin(db, "autre.admin"))
+    nouveau = "Nouveau-mot-de-passe-2"
+
+    client.patch(f"/api/v1/admin/comptes/{moi['id']}", headers=autre, json={"password": nouveau})
+
+    assert client.get("/api/v1/users/me", headers=headers).status_code == 401
+    jeton = client.post(LOGIN_URL, data={**first_user_env, "password": nouveau}).json()
+    headers = {"Authorization": f"Bearer {jeton['access_token']}"}
+    assert client.get("/api/v1/users/me", headers=headers).status_code == 200
+
+
+def test_token_without_password_fingerprint_is_refused(client, first_user_env):
+    jeton = jwt.encode({"sub": first_user_env["username"]}, SECRET_KEY, algorithm="HS256")
+
+    reponse = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {jeton}"})
+
+    assert reponse.status_code == 401
