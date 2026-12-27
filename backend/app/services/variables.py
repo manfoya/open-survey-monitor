@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.connecteurs import VariableSource
-from app.models.donnees import Fonction, ModaliteEnquete, VariableEnquete
+from app.models.donnees import Fonction, ModaliteEnquete, TypeVariable, VariableEnquete
 from app.models.enquetes import Enquete
 from app.services.conversion import FORMAT_UNIX, sans_caracteres_nuls
 
@@ -40,6 +40,7 @@ def enregistrer_variables(db: Session, enquete: Enquete, variables_source: list)
             existantes[decrite.nom] = variable
             nouvelles.append(decrite.nom)
         variable.type = decrite.type
+        variable.repetee = decrite.repetee
         variable.absente_de_la_source = False
         _enregistrer_modalites(variable, decrite.modalites)
 
@@ -66,6 +67,7 @@ def _enregistrer_modalites(variable: VariableEnquete, modalites: list):
 
 
 FONCTIONS_AVEC_FORMAT = {Fonction.date.value, Fonction.debut.value, Fonction.fin.value}
+TYPES_AVEC_FORMAT = {TypeVariable.date.value, TypeVariable.heure.value}
 
 
 def regler_variable(db: Session, variable: VariableEnquete, changements: dict):
@@ -84,11 +86,13 @@ def regler_variable(db: Session, variable: VariableEnquete, changements: dict):
             )
 
     format_date = changements.get("format_date", variable.format_date)
-    if fonction not in FONCTIONS_AVEC_FORMAT:
+    # La fonction l'emporte ; sinon c'est le type qui dit comment lire.
+    genre = fonction if fonction in FONCTIONS_AVEC_FORMAT else variable.type
+    if genre not in FONCTIONS_AVEC_FORMAT | TYPES_AVEC_FORMAT:
         if changements.get("format_date"):
             raise HTTPException(status_code=400, detail="Un format ne concerne que les dates.")
         format_date = None
-    elif format_date and not _format_valide(format_date, fonction):
+    elif format_date and not _format_valide(format_date, genre):
         raise HTTPException(status_code=400, detail="Format de date invalide.")
 
     valeurs_statut = changements.get("valeurs_statut", variable.valeurs_statut)
@@ -105,15 +109,16 @@ def regler_variable(db: Session, variable: VariableEnquete, changements: dict):
     db.flush()
 
 
-def _format_valide(format_date: str, fonction: str) -> bool:
+def _format_valide(format_date: str, genre: str) -> bool:
+    """genre : une fonction (date, debut, fin) ou un type (date, heure)."""
     if format_date == FORMAT_UNIX:
-        return fonction != Fonction.date.value
+        return genre in (Fonction.debut.value, Fonction.fin.value)
     exemple = datetime(2026, 12, 31, 23, 59, 58, tzinfo=timezone.utc)
     try:
         lu = datetime.strptime(exemple.strftime(format_date), format_date)
     except ValueError:
         return False
-    if fonction == Fonction.date.value:
+    if genre == Fonction.date.value:
         return lu.date() == exemple.date()
     avec_annee = "%Y" in format_date or "%y" in format_date
     return (lu.hour, lu.minute) == (23, 59) and (not avec_annee or lu.date() == exemple.date())

@@ -24,6 +24,16 @@ class Fonction(str, enum.Enum):
     statut = "statut"
 
 
+class TypeVariable(str, enum.Enum):
+    texte = "texte"
+    nombre = "nombre"
+    liste = "liste"
+    # La réponse est une liste de codes.
+    choix_multiple = "choix_multiple"
+    date = "date"
+    heure = "heure"
+
+
 class StatutSoumission(str, enum.Enum):
     complet = "complet"
     partiel = "partiel"
@@ -68,6 +78,8 @@ class VariableEnquete(Base):
     format_date = Column(String, nullable=True)
     valeurs_statut = Column(JSONB(none_as_null=True), nullable=True)
     absente_de_la_source = Column(Boolean, nullable=False, default=False, server_default="false")
+    # Plusieurs réponses par questionnaire (ex. une ligne par membre du ménage).
+    repetee = Column(Boolean, nullable=False, default=False, server_default="false")
 
     modalites = relationship(
         "ModaliteEnquete", order_by="ModaliteEnquete.ordre", cascade="all, delete-orphan"

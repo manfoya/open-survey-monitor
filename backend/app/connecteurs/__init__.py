@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Iterator
 
 from app.core.secret_source import dechiffrer
+from app.models.donnees import TypeVariable
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,14 @@ class VariableSource:
     type: str = "texte"
     # Couples (valeur, libellé).
     modalites: list = field(default_factory=list)
+    # Vrai si un questionnaire en contient plusieurs réponses.
+    repetee: bool = False
+
+    def __post_init__(self):
+        if self.type not in [t.value for t in TypeVariable]:
+            raise ErreurSource(
+                f"La variable « {self.nom} » a un type inconnu : « {self.type} »."
+            )
 
 
 @dataclass
