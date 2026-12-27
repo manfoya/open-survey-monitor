@@ -207,6 +207,11 @@ class VariableUpdate(BaseModel):
         return {statut.value: liste for statut, liste in valeurs.items()}
 
 
+class VariablesImportantes(BaseModel):
+    # Identifiants des variables, dans l'ordre d'affichage. Vide : aucune.
+    variables: list[Annotated[int, Field(ge=1, le=2**31 - 1)]]
+
+
 class SynchroOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

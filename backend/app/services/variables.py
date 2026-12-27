@@ -19,6 +19,33 @@ def lister_variables(db: Session, enquete_id: int) -> list:
     )
 
 
+def variables_importantes(db: Session, enquete_id: int) -> list:
+    """Celles choisies pour le haut d'une fiche, dans l'ordre choisi."""
+    return (
+        db.query(VariableEnquete)
+        .filter(VariableEnquete.enquete_id == enquete_id, VariableEnquete.rang_fiche.isnot(None))
+        .order_by(VariableEnquete.rang_fiche).all()
+    )
+
+
+def choisir_importantes(db: Session, enquete: Enquete, identifiants: list) -> list:
+    """
+    Remplace la liste. Ce n'est qu'un choix d'affichage : rien n'est recalculé.
+    L'appelant doit avoir verrouillé l'enquête.
+    """
+    if len(set(identifiants)) != len(identifiants):
+        raise HTTPException(status_code=400, detail="Une variable est présente deux fois.")
+    variables = {v.id: v for v in lister_variables(db, enquete.id)}
+    if not set(identifiants) <= set(variables):
+        raise HTTPException(status_code=400, detail="Variable inconnue dans cette enquête.")
+    for variable in variables.values():
+        variable.rang_fiche = None
+    for rang, identifiant in enumerate(identifiants):
+        variables[identifiant].rang_fiche = rang
+    db.flush()
+    return variables_importantes(db, enquete.id)
+
+
 def enregistrer_variables(db: Session, enquete: Enquete, variables_source: list) -> dict:
     """
     Ajoute et met à jour les variables sans toucher aux réglages (libellé, fonction,

@@ -12,7 +12,7 @@ from app.models.enquetes import Droit, Enquete, Membre
 from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, VariablesImportantes, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
@@ -198,6 +198,25 @@ def regler_variable(
     reconvertir(db, membre.enquete)
     db.commit()
     return variable
+
+
+@router.get("/{enquete_id}/variables-importantes", response_model=List[VariableOut])
+def lire_variables_importantes(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    return variables_enquete.variables_importantes(db, membre.enquete_id)
+
+
+@router.put("/{enquete_id}/variables-importantes", response_model=List[VariableOut])
+def choisir_variables_importantes(
+    donnees: VariablesImportantes,
+    membre: Membre = Depends(responsable_des_regles),
+    db: Session = Depends(get_db),
+):
+    regles.verifier_modifiable(membre.enquete)
+    variables = variables_enquete.choisir_importantes(db, membre.enquete, donnees.variables)
+    db.commit()
+    return variables
 
 
 @router.post("/{enquete_id}/synchros", response_model=SynchroOut, status_code=201)
