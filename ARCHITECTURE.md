@@ -293,6 +293,15 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Seule l'interface est publique, derrière nginx ; `docker-compose.yml` ne publie l'API et l'interface que sur `127.0.0.1`.
 - L'interface construite (réglage `standalone`) se lance par `npm start`, qui démarre son propre serveur. Voir `DEPLOYMENT.md`.
 
+### Portail de démonstration
+- Mode `DEMO=1`, éteint par défaut, sur une installation à part (`docker-compose.demo.yml`, sans worker). L'API refuse alors de démarrer si le nom de sa base ne finit pas par `_demo`.
+- `GET /api/v1/auth/demo`, publique, dit si le mode est actif. `POST /api/v1/auth/demo` ouvre une session pour un rôle d'une liste fixe (`directeur`, `superviseur`, `controleur`, `agent`), jamais admin ; 404 hors démonstration.
+- Un seul endroit (`core/demo.py`), avant toute route, refuse ce qui n'est pas `GET`, `HEAD` ou `OPTIONS`, la connexion par mot de passe comprise, ainsi que l'export Excel, qui écrit une trace : 403, « Démonstration : rien n'est enregistré. » **Une route `GET` ne doit donc jamais écrire dans la base**, sinon l'ajouter à ce blocage. L'ancien `GET /settings/` écrit, mais il est fermé aux comptes de la démonstration.
+- Les boutons de modification restent visibles selon les droits du rôle ; un appui affiche ce message sur la page.
+- La page de connexion propose les quatre rôles à la place du formulaire, et un bandeau est sur toutes les pages. Hors démonstration, rien n'en parle.
+- `python -m app.demo --recommencer` vide la base et la remplit (`DEMO=1` et nom en `_demo` exigés). Les sessions ouvertes sont fermées. Après un échec, la relancer suffit.
+- Les fiches vont jusqu'au jour même, sauf le dimanche, et celles du dernier jour sont toutes entre 8 h et 11 h. Une fiche de Codjo, ce jour-là, dure 3 minutes à 400 m de sa zone : elle reste invalide et sans décision.
+
 ### Base de l'interface
 - Style « carnet de terrain » : `docs/maquettes/STYLE.md`. Les polices sont servies par l'application.
 - Le navigateur n'appelle jamais l'API : seul le serveur Next le fait, avec le jeton gardé dans un cookie `httpOnly`.
