@@ -172,9 +172,16 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 
 ### Connecteur CSPro
 - Il se relie directement au serveur CSWeb. La base MySQL intermédiaire disparaît.
-- Réglages d'une enquête : adresse du serveur, nom du dictionnaire, identifiants d'un compte CSWeb.
-- Point de départ : `backend/scripts/sync_api_to_mysql.py`, qui demande un jeton puis télécharge les questionnaires. On reprend l'idée, pas le code tel quel.
-- À vérifier sur un vrai serveur avant l'étape 3 : la version de CSWeb, les droits du compte, et que toutes les soumissions sont bien renvoyées (aucune limite cachée).
+- Réglages d'une enquête : `adresse` du serveur et `dictionnaire` dans la configuration ; `username` et `password` d'un compte CSWeb dans le secret. Ce compte doit pouvoir lire les dictionnaires et les données du dictionnaire, rien de plus.
+- HTTPS obligatoire (HTTP seulement vers la machine locale, avec `CSWEB_HTTP_LOCAL=1`, pour les tests). Aucune redirection n'est suivie. Délais de 10 s pour se connecter et 60 s pour lire, 3 essais sur panne passagère, jeton renouvelé une fois.
+- Les fiches sont lues avec l'en-tête `x-csw-cases-options`, qui n'écrit rien dans CSWeb mais **n'est pas documenté** : un seul endroit du code l'utilise et vérifie la forme de chaque réponse. La lecture officielle (synchronisation) écrit dans l'historique de CSWeb.
+- Lecture par position croissante, 1 000 fiches par page. À la fin, on demande le nombre de fiches non supprimées jusqu'à la dernière position lue : échec seulement si on en a lu moins. Celles arrivées après viendront à la synchro suivante.
+- L'identifiant d'une soumission est l'`uuid` de la fiche. Une fiche supprimée n'est pas lue. Une fiche avec `partialSave` est partielle.
+- Dictionnaire de CSPro 8 seulement (JSON). Un dictionnaire plus ancien est refusé : il faut le republier avec CSPro 8.
+- Types : `nombre`, `texte`, `liste` (liste de valeurs sans intervalle) et `choix_multiple` (case à cocher, déclarée dans le dictionnaire ou par la règle par défaut de CSPro). Les dates et heures restent des nombres ou des textes : le responsable choisit leur format.
+- Est répétée toute variable d'un enregistrement ou d'un item à plusieurs occurrences, ou d'un niveau 2 ou 3. Sa réponse est une liste, avec un vide pour chaque occurrence sans réponse.
+- Les photos, sons, documents et tracés ne sont ni des variables ni des réponses.
+- Une fiche qui n'a pas la forme prévue par le dictionnaire fait échouer toute la lecture, avec son identifiant. Une variable retirée du dictionnaire est ignorée.
 
 ### Ordre et méthode
 CSPro d'abord, Kobo ensuite. Vérifier l'API de chaque outil dans sa documentation officielle avant de coder, sans deviner les adresses ni les champs.
