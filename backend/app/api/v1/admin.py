@@ -11,7 +11,7 @@ from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.core.secret_source import chiffrer
 from app.core.security import get_password_hash
-from app.models.enquetes import Droit, Enquete, Membre
+from app.models.enquetes import Droit, Enquete, Membre, nom_du_droit
 from app.models.users import User
 from app.schemas.enquetes import (
     AjoutIn, MembreAdminOut, CompteAdminOut, CompteCreate, CompteOut, CompteUpdate,
@@ -162,7 +162,7 @@ def _garder_droit_d_export(demandes: list, actuels: list):
     if demandes is not None and (export in demandes) != (export.value in actuels):
         raise HTTPException(
             status_code=403,
-            detail="Seul le responsable principal peut changer le droit exporter_fiches.",
+            detail=f"Seul le responsable principal peut changer le droit {nom_du_droit(export)}.",
         )
 
 

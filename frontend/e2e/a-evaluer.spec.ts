@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { type APIRequestContext } from "@playwright/test";
 
+import { expect, test } from "./base";
 import { fichesDe, sansDefilementHorizontal, seConnecter, TAILLES } from "./outils";
 
 const numero = (id: number) => String(id).padStart(4, "0");
@@ -75,25 +76,30 @@ test.describe.serial("décider", () => {
     expect(await decisions(request, "d-4")).toEqual([["d.directrice", "rejetee"]]);
   });
 
-  test("coupure : la décision n'est pas enregistrée, on réessaie", async ({ page, request }) => {
-    const { enqueteId, id } = await fichesDe(request, "d.directrice");
-    await seConnecter(page, "d.chef");
-    await page.goto(`/enquetes/${enqueteId}/a-evaluer?fiche=${id("d-5")}`);
-    const fiche = page.getByRole("region", { name: "Fiche choisie" });
-    const valider = fiche.getByRole("button", { name: "Valider la fiche" });
-    await expect(valider).toBeVisible();
+  test.describe(() => {
+    // L'envoi est coupé exprès.
+    test.use({ erreursAttendues: /ERR_FAILED.*\/a-evaluer/ });
 
-    await page.route("**/*", (route) =>
-      route.request().method() === "POST" ? route.abort() : route.continue(),
-    );
-    await valider.click();
-    await expect(fiche.getByRole("alert")).toHaveText("Décision non enregistrée, réessayez.");
-    expect(await decisions(request, "d-5")).toEqual([]);
+    test("coupure : la décision n'est pas enregistrée, on réessaie", async ({ page, request }) => {
+      const { enqueteId, id } = await fichesDe(request, "d.directrice");
+      await seConnecter(page, "d.chef");
+      await page.goto(`/enquetes/${enqueteId}/a-evaluer?fiche=${id("d-5")}`);
+      const fiche = page.getByRole("region", { name: "Fiche choisie" });
+      const valider = fiche.getByRole("button", { name: "Valider la fiche" });
+      await expect(valider).toBeVisible();
 
-    await page.unroute("**/*");
-    await valider.click();
-    await expect(fiche.getByRole("status")).toContainText(numero(id("d-5")));
-    expect(await decisions(request, "d-5")).toEqual([["d.chef", "validee"]]);
+      await page.route("**/*", (route) =>
+        route.request().method() === "POST" ? route.abort() : route.continue(),
+      );
+      await valider.click();
+      await expect(fiche.getByRole("alert")).toHaveText("Décision non enregistrée, réessayez.");
+      expect(await decisions(request, "d-5")).toEqual([]);
+
+      await page.unroute("**/*");
+      await valider.click();
+      await expect(fiche.getByRole("status")).toContainText(numero(id("d-5")));
+      expect(await decisions(request, "d-5")).toEqual([["d.chef", "validee"]]);
+    });
   });
 
   test("dans le détail : les boutons suivent les droits", async ({ page, request }) => {

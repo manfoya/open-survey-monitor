@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "./base";
 import { sansDefilementHorizontal, seConnecter, TAILLES } from "./outils";
 
 const TOUS = ["Suivi", "À évaluer", "Fiches", "Carte", "Quotas", "Équipe", "Messages", "Réglages"];
@@ -60,10 +60,12 @@ test("la dernière enquête choisie ne suit pas un autre compte", async ({ page 
   await expect(page).toHaveURL(/\/enquetes\/2\/suivi$/);
 
   await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/connexion/);
   await seConnecter(page, "principale");
   await expect(page).toHaveURL(/\/enquetes\/2\/suivi$/);
 
   await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/connexion/);
   await seConnecter(page, "seconde");
   await expect(page).toHaveURL(/\/enquetes\/1\/suivi$/);
 });

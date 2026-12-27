@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models.enquetes import (
     NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
+    nom_du_droit,
 )
 from app.models.controles import AffectationZone
 from app.models.donnees import Soumission
@@ -100,7 +101,7 @@ def verifier_multi(db: Session, user_id: int, enquete_id: int, multi_enquetes: b
         raise HTTPException(
             status_code=409,
             detail="Cette personne participe à une autre enquête non terminée : "
-                   "multi_enquetes doit être activé à son niveau dans chacune.",
+                   "« Participer à plusieurs enquêtes » doit être coché à son niveau dans chacune.",
         )
 
 
@@ -176,7 +177,8 @@ def modifier_niveau(
         if Droit.collecter.value not in droits and _a_des_codes(db, niveau):
             raise HTTPException(
                 status_code=409,
-                detail="Des membres de ce niveau ont un code agent : le droit collecter reste.",
+                detail="Des membres de ce niveau ont un code agent : le droit "
+                       f"{nom_du_droit(Droit.collecter)} reste.",
             )
         niveau.droits = droits
     if multi_enquetes is not None:
@@ -313,7 +315,7 @@ def _verifier_code(
     Renvoie le nombre de soumissions concernées.
     """
     if code_agent is not None and Droit.collecter.value not in niveau.droits:
-        raise HTTPException(status_code=400, detail="Un code agent exige le droit collecter.")
+        raise HTTPException(status_code=400, detail=f"Un code agent exige le droit {nom_du_droit(Droit.collecter)}.")
     ancien = membre.code_agent if membre else None
     if code_agent == ancien:
         return 0

@@ -57,6 +57,7 @@ export default async function Carte({
           filtres={filtres}
           agents={agents}
           sansAgent={moi.niveau.position === 1}
+          avecEtat
         >
           <Selection libelle="État" name="etat" defaultValue={filtres.etat ?? ""}>
             <option value="">Tous</option>

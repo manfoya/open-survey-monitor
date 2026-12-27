@@ -131,7 +131,7 @@ export function DetailFiche({
         </p>
       ) : null}
 
-      <Reponses key={fiche.id} importantes={fiche.importantes} fiche={fiche.fiche} />
+      <Reponses key={`reponses-${fiche.id}`} importantes={fiche.importantes} fiche={fiche.fiche} />
 
       <section>
         <h3 className="text-[21px] leading-[34px]">Historique des décisions</h3>
@@ -158,7 +158,7 @@ export function DetailFiche({
       </section>
 
       <Decisions
-        key={fiche.id}
+        key={`decisions-${fiche.id}`}
         enqueteId={Number(enqueteId)}
         ficheId={fiche.id}
         version={fiche.version}

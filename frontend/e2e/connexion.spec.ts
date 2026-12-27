@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "./base";
 import { API, MOT_DE_PASSE, saisir, seConnecter } from "./outils";
 
 test("sans session, toute page mène à la connexion puis revient", async ({ page }) => {

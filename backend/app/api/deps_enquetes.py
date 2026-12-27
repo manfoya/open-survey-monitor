@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.models.enquetes import Droit, Enquete, Membre
+from app.models.enquetes import Droit, Enquete, Membre, nom_du_droit
 from app.models.users import User
 
 ID_MAX = 2**31 - 1
@@ -48,7 +48,7 @@ def get_membre(
 def exiger_droit(droit: Droit):
     def verifier(membre: Membre = Depends(get_membre)) -> Membre:
         if membre.niveau.position != 1 and droit.value not in membre.niveau.droits:
-            raise HTTPException(status_code=403, detail=f"Droit requis : {droit.value}.")
+            raise HTTPException(status_code=403, detail=f"Il vous faut le droit {nom_du_droit(droit)}.")
         return membre
 
     return verifier

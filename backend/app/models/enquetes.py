@@ -43,6 +43,25 @@ class Droit(str, enum.Enum):
 
 TOUS_LES_DROITS = [droit.value for droit in Droit]
 
+# Tels que l'interface les écrit : un message ne donne jamais le nom technique.
+NOMS_DROITS = {
+    Droit.collecter: "Collecter des fiches",
+    Droit.voir_details_controles: "Voir le détail des contrôles",
+    Droit.evaluer_soumissions: "Évaluer les fiches",
+    Droit.valider_invalides: "Valider une fiche invalide",
+    Droit.rejeter_valides: "Rejeter une fiche valide",
+    Droit.gerer_membres: "Gérer les membres",
+    Droit.gerer_quotas: "Gérer les quotas",
+    Droit.gerer_zones: "Gérer les zones",
+    Droit.gerer_regles: "Gérer les règles et variables",
+    Droit.envoyer_messages: "Envoyer des messages",
+    Droit.exporter_fiches: "Exporter les fiches",
+}
+
+
+def nom_du_droit(droit: Droit) -> str:
+    return f"« {NOMS_DROITS[droit]} »"
+
 
 class Enquete(Base):
     __tablename__ = "enquetes"
