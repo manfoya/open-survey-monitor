@@ -23,6 +23,8 @@ def test_login_returns_a_usable_token(client, first_user_env):
     me = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     assert me.json()["username"] == first_user_env["username"]
+    assert me.json()["est_admin"] is True
+    assert me.json()["role"] is None
 
 
 @pytest.mark.parametrize(

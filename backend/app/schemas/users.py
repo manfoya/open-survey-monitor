@@ -34,9 +34,13 @@ class UserLogin(BaseModel):
 # (qui est dans UserCreate) sera automatiquement exclu.
 class UserOutMinimal(UserBase):
     id: int
+    role: Optional[RoleEnum] = None
     
 class UserOut(UserBase):
     id: int
+    role: Optional[RoleEnum] = None
+    est_admin: bool = False
+    est_actif: bool = True
     chef: Optional['UserOutMinimal'] = None
     affectations: Optional[List['AffectationOut']] = None
 
