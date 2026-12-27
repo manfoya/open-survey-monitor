@@ -94,6 +94,7 @@ Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable pri
 - Un membre voit ses données et celles des membres placés sous lui, directement ou non, dans la même enquête.
 - Le chef d'un membre appartient à la même enquête et a une position plus haute.
 - Pour les soumissions, les membres retirés placés sous un membre restent comptés. Les soumissions sans membre ne sont visibles que par le niveau 1. L'admin voit l'état des synchros, jamais les soumissions.
+- **Exception voulue** : avec `gerer_membres`, on voit les codes agent reçus que personne ne détient et leur nombre de fiches, pour pouvoir les attribuer, même si ces fiches sans membre ne sont visibles que par le niveau 1.
 
 ## 5. Base de données
 
@@ -278,6 +279,11 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Chaque entrée donne le nom, le libellé, le type, `repetee`, `disparue`, la valeur brute et `modalite`, qui a la forme de la valeur (liste pour un choix multiple ou une variable répétée, liste de listes pour les deux), vide où aucun libellé n'existe. La modalité est cherchée par texte exact, puis comme nombre (`1` = `01`).
 - Une variable disparue de la source n'est pas dans `importantes`. Ses anciennes réponses sont à la fin de `fiche`, marquées `disparue`.
 - L'ordre du questionnaire est celui du dernier import.
+
+### Valeurs reçues
+Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
+- `GET /{enquete_id}/valeurs-recues/agent` (`gerer_membres`) : les codes libres, ceux du membre connecté et ceux des personnes placées sous lui, membres retirés compris ; tous pour le niveau 1. Pour chacun : le nombre de fiches et `libre`. Un code détenu par quelqu'un d'autre n'apparaît pas. Un code gardé par un membre retiré n'est pas libre.
+- `GET /{enquete_id}/valeurs-recues/statut` (`gerer_regles`) : toute l'enquête, valeurs et nombres seulement.
 
 ## 10. Étapes
 
