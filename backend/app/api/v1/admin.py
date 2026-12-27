@@ -13,7 +13,7 @@ from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
-    NiveauCreate, NiveauOut, NiveauUpdate,
+    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn,
 )
 from app.services import enquetes as regles
 
@@ -139,3 +139,11 @@ def supprimer_niveau(enquete_id: int, niveau_id: int, db: Session = Depends(get_
     niveau = regles.lire_niveau(db, enquete_id, niveau_id)
     regles.supprimer_niveau(db, enquete, niveau)
     db.commit()
+
+
+@router.put("/enquetes/{enquete_id}/responsable", response_model=EnqueteAdminOut)
+def nommer_responsable(enquete_id: int, donnees: ResponsableIn, db: Session = Depends(get_db)):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    regles.nommer_responsable(db, enquete, donnees.username)
+    db.commit()
+    return _detail(db, enquete)

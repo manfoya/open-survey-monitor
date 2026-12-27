@@ -97,3 +97,7 @@ class NiveauOut(BaseModel):
     nom: str
     droits: list[Droit]
     multi_enquetes: bool
+
+
+class ResponsableIn(BaseModel):
+    username: Texte

@@ -7,6 +7,7 @@ L'appelant doit avoir verrouillé l'enquête (verrouiller_enquete) avant toute �
 """
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.enquetes import (
@@ -209,3 +210,42 @@ def _a_des_codes(db: Session, niveau: Niveau) -> bool:
     return db.query(Membre).filter(
         Membre.niveau_id == niveau.id, Membre.code_agent.isnot(None)
     ).first() is not None
+
+
+def compte_ajoutable(db: Session, username: str) -> User:
+    user = db.query(User).filter(User.username == username).first()
+    # Message unique : on ne révèle pas si l'identifiant existe.
+    if not user or user.est_admin or not user.est_actif:
+        raise HTTPException(status_code=400, detail="Compte introuvable ou non autorisé.")
+    return user
+
+
+def nommer_responsable(db: Session, enquete: Enquete, username: str):
+    """Nomme ou remplace le responsable principal, dans la transaction en cours."""
+    verifier_modifiable(enquete)
+    premier = lister_niveaux(db, enquete.id)[0]
+    user = compte_ajoutable(db, username)
+    ancien = responsable(db, enquete.id)
+    if ancien and ancien.user_id == user.id:
+        return
+    verifier_multi(db, user.id, enquete.id, premier.multi_enquetes)
+
+    # L'ancien est retiré d'abord : la base n'accepte qu'un responsable actif.
+    if ancien:
+        ancien.retire_le = func.now()
+        db.flush()
+
+    nouveau = db.query(Membre).filter_by(user_id=user.id, enquete_id=enquete.id).first()
+    if not nouveau:
+        nouveau = Membre(user_id=user.id, enquete_id=enquete.id)
+        db.add(nouveau)
+    nouveau.niveau_id = premier.id
+    nouveau.chef_id = None
+    nouveau.retire_le = None
+    db.flush()
+
+    if ancien:
+        for membre in membres_actifs(db, enquete.id):
+            if membre.chef_id == ancien.id and membre.id != nouveau.id:
+                membre.chef_id = nouveau.id
+        db.flush()
