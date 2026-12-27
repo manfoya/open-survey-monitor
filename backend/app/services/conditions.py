@@ -196,7 +196,7 @@ def _est_groupe(noeud: dict) -> bool:
 
 
 def _verifier_structure(noeud, profondeur: int, compte: list):
-    if not isinstance(noeud, dict):
+    if not isinstance(noeud, dict) or not isinstance(noeud.get("id", ""), str):
         raise ConditionInvalide("Condition mal formée.")
     if _est_groupe(noeud):
         if set(noeud) - {"id", "combinator", "rules"}:

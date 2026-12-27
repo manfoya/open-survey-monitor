@@ -203,6 +203,7 @@ VARIABLES = [
     ({"combinator": "and", "rules": [{"field": "age"}]}, "opérateur"),
     ({"field": "age", "operator": "equals", "value": 1}, "un groupe"),
     ({}, "opérateur"),
+    ({"id": float("nan"), "combinator": "and", "rules": []}, "mal formée"),
 ])
 def test_refused_conditions(definition, message):
     with pytest.raises(ConditionInvalide, match=message):
