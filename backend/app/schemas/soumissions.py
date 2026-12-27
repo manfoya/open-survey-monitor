@@ -54,8 +54,25 @@ class DecisionOut(BaseModel):
     problemes: Optional[list[list[str]]] = None
 
 
+class ReponseLisible(BaseModel):
+    nom: str
+    libelle: str
+    type: str
+    repetee: bool
+    # La source ne décrit plus cette variable.
+    disparue: bool
+    # Telle que reçue ; vide si la question est sans réponse.
+    valeur: Any
+    # Même forme que la valeur (liste, liste de listes), vide où aucun libellé n'existe.
+    modalite: Any
+
+
 class SoumissionDetail(SoumissionOut):
     decisions: list[DecisionOut]
+    # Les variables choisies, dans l'ordre choisi.
+    importantes: list[ReponseLisible]
+    # Les questions répondues, dans l'ordre du questionnaire.
+    fiche: list[ReponseLisible]
 
 
 class PageSoumissions(BaseModel):

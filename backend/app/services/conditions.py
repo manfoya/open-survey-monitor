@@ -63,7 +63,7 @@ def _nombre(brut):
     return Decimal(texte) if texte and NOMBRE.fullmatch(texte) else None
 
 
-def _code(brut):
+def code_comparable(brut):
     """Un code qui ressemble à un nombre se compare comme un nombre : 1 = "01"."""
     nombre = _nombre(brut)
     return _texte(brut) if nombre is None else nombre
@@ -72,7 +72,7 @@ def _code(brut):
 def _choix(brut):
     if not isinstance(brut, list) or any(isinstance(e, (dict, list)) for e in brut):
         return None
-    return frozenset(_code(e) for e in brut if _texte(e) is not None) or None
+    return frozenset(code_comparable(e) for e in brut if _texte(e) is not None) or None
 
 
 def _minute(moment):
@@ -127,9 +127,9 @@ def _lecteurs(variable, fuseau: ZoneInfo):
     if variable.type == TypeVariable.nombre.value:
         return _nombre, _nombre
     if variable.type == TypeVariable.liste.value:
-        return _code, _code
+        return code_comparable, code_comparable
     if variable.type == TypeVariable.choix_multiple.value:
-        return _choix, _code
+        return _choix, code_comparable
     return _texte, _texte
 
 

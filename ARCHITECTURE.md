@@ -105,7 +105,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `enquetes` | nom, statut (preparation, active, terminee), fuseau_horaire, type_source, config_source (JSONB), secret_source (chiffré), synchro_intervalle_minutes |
 | `niveaux` | enquete_id, position, nom, droits, multi_enquetes |
 | `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent, retire_le |
-| `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source, repetee, rang_fiche |
+| `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source, repetee, rang_fiche, ordre |
 | `modalites` | variable_id, valeur, libelle, ordre |
 | `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), partielle, supprimee_le, validite (valide, invalide, a_evaluer ou vide), reponses_changees_depuis_rejet |
 | `regles` | enquete_id, type, active, parametres |
@@ -274,6 +274,10 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
 - Une variable absente de la source reste dans la liste, sans être affichée. Une enquête terminée ne permet plus de changer la liste.
 - Ce choix ne change ni les contrôles, ni la validité, ni la version d'une fiche.
+- Le détail d'une soumission, et lui seul, donne à toute personne qui peut la lire : `importantes` (les variables choisies, dans l'ordre choisi, avec une valeur vide si la question est sans réponse) puis `fiche` (les questions répondues, dans l'ordre du questionnaire). La route des variables reste réservée à `gerer_regles`, et les listes ne changent pas.
+- Chaque entrée donne le nom, le libellé, le type, `repetee`, `disparue`, la valeur brute et `modalite`, qui a la forme de la valeur (liste pour un choix multiple ou une variable répétée, liste de listes pour les deux), vide où aucun libellé n'existe. La modalité est cherchée par texte exact, puis comme nombre (`1` = `01`).
+- Une variable disparue de la source n'est pas dans `importantes`. Ses anciennes réponses sont à la fin de `fiche`, marquées `disparue`.
+- L'ordre du questionnaire est celui du dernier import.
 
 ## 10. Étapes
 
