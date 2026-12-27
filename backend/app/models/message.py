@@ -9,7 +9,7 @@ class Message(Base):
     """
     Message envoyé par le directeur aux agents ou controleurs.
     """
-    __tablename__ = "messages"
+    __tablename__ = "ancien_messages"
 
     id = Column(Integer, primary_key=True, index=True)
     sender_id = Column(Integer, ForeignKey("users.id"), nullable=False)
