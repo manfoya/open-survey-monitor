@@ -46,7 +46,7 @@ def db(database):
     from app.core.database import SessionLocal
 
     with database.begin() as conn:
-        conn.execute(text("TRUNCATE users, global_settings RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE users, enquetes, global_settings RESTART IDENTITY CASCADE"))
     session = SessionLocal()
     yield session
     session.close()
