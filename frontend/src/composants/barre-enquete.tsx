@@ -103,7 +103,7 @@ export function BarreEnquete({ enquete, enquetes, onglets, nom, niveau }: Props)
                   </button>
                 ) : null}
                 <form action={seDeconnecter}>
-                  <button type="submit" className="min-h-12 underline">
+                  <button type="submit" data-quitte className="min-h-12 underline">
                     Se déconnecter
                   </button>
                 </form>
@@ -132,7 +132,7 @@ export function BarreEnquete({ enquete, enquetes, onglets, nom, niveau }: Props)
         <div className="ml-auto hidden items-center gap-4 text-[15px] tab:flex">
           <span>{nom}</span>
           <form action={seDeconnecter}>
-            <button type="submit" className="min-h-11 underline">
+            <button type="submit" data-quitte className="min-h-11 underline">
               Se déconnecter
             </button>
           </form>
@@ -163,6 +163,7 @@ export function BarreEnquete({ enquete, enquetes, onglets, nom, niveau }: Props)
             <li key={e.id} className="border-b border-filet">
               <button
                 type="button"
+                data-quitte
                 onClick={() => {
                   setChoix(false);
                   startTransition(() => choisirEnquete(e.id));

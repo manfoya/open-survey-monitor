@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import tempfile
+from datetime import date
 from zoneinfo import ZoneInfo
 
 import xlsxwriter
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.controles import Decision
 from app.models.donnees import ExportFiches, Soumission
 from app.models.enquetes import Droit, Membre
+from app.services.conditions import MOIS
 from app.services.controles import Zonage
 from app.services.conversion import en_texte
 from app.services.evaluations import (
@@ -225,6 +227,29 @@ def lister_traces(db: Session, enquete_id: int, page: int, taille: int):
         .order_by(ExportFiches.id.desc()).offset((page - 1) * taille).limit(taille).all()
     )
     return requete.count(), elements
+
+
+def decrire_filtres(filtres: dict, noms: dict) -> str:
+    """Les filtres d'une trace, en français."""
+
+    def jour(texte):
+        valeur = date.fromisoformat(texte)
+        numero = "1er" if valeur.day == 1 else str(valeur.day)
+        return f"{numero} {MOIS[valeur.month - 1]} {valeur.year}"
+
+    parties = []
+    if "etat" in filtres:
+        parties.append(f"État : {NOMS_ETATS[EtatFiche(filtres['etat'])]}")
+    if "membre_id" in filtres:
+        equipe = " et son équipe" if filtres.get("avec_equipe") else ""
+        parties.append(f"Agent : {noms.get(filtres['membre_id'], 'inconnu')}{equipe}")
+    if filtres.get("sans_membre"):
+        parties.append("Fiches sans agent")
+    if "du" in filtres:
+        parties.append(f"Depuis le {jour(filtres['du'])}")
+    if "au" in filtres:
+        parties.append(f"Jusqu'au {jour(filtres['au'])}")
+    return " ; ".join(parties) or "Toutes les fiches"
 
 
 class FichierEphemere(FileResponse):

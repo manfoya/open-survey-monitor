@@ -16,6 +16,7 @@ export const PARTIES_REGLAGES: Partie[] = [
   { cle: "zones", nom: "Zones", visible: (moi) => peut(moi, "gerer_zones") },
   { cle: "niveaux", nom: "Niveaux", visible: (moi) => moi.niveau.position === 1 },
   { cle: "synchro", nom: "Synchro", visible: (moi) => peut(moi, "gerer_regles") },
+  { cle: "exports", nom: "Exports", visible: (moi) => moi.niveau.position === 1 },
 ];
 
 const pourTous = () => true;

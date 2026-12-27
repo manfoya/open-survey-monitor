@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { ActionEnDialogue } from "@/composants/action-en-dialogue";
+import { Niveaux } from "@/composants/niveaux";
+import { ETATS_SYNCHRO, quand, Synchros } from "@/composants/synchros";
 import { Champ, Etiquette, Selection, TitreDePage } from "@/composants/ui";
 import { api } from "@/lib/api";
 import type {
@@ -13,10 +15,18 @@ import type {
   TypeSource,
 } from "@/lib/types";
 
-import { changerStatut, creerEnquete, nommerResponsable, reglerSource } from "../actions";
+import {
+  ajouterNiveau,
+  changerStatut,
+  creerEnquete,
+  nommerResponsable,
+  reglerNiveau,
+  reglerSource,
+  renommerNiveau,
+  supprimerNiveau,
+} from "../actions";
 import { estAdmin } from "../admin";
 
-import { Niveaux } from "./niveaux";
 import { TesterConnexion } from "./tester";
 
 const STATUTS: Record<StatutEnquete, string> = {
@@ -25,21 +35,6 @@ const STATUTS: Record<StatutEnquete, string> = {
   terminee: "Terminée",
 };
 const SOURCES: Record<TypeSource, string> = { cspro: "CSPro", kobo: "Kobo" };
-const ETATS: Record<Synchro["etat"], string> = {
-  en_attente: "en attente",
-  en_cours: "en cours",
-  reussie: "réussie",
-  echec: "en échec",
-};
-
-function quand(date: string, fuseau: string) {
-  return new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: fuseau,
-  }).format(new Date(date));
-}
-
 function NouvelleEnquete() {
   return (
     <ActionEnDialogue
@@ -132,7 +127,7 @@ function BlocSource({
         <p>
           Dernière synchro :{" "}
           {derniere
-            ? `${ETATS[derniere.etat]}, ${quand(derniere.fin ?? derniere.demandee_le, enquete.fuseau_horaire)}`
+            ? `${ETATS_SYNCHRO[derniere.etat]}, ${quand(derniere.fin ?? derniere.demandee_le, enquete.fuseau_horaire)}`
             : "aucune"}
         </p>
       </div>
@@ -226,37 +221,6 @@ function BlocResponsable({ enquete, comptes }: { enquete: EnqueteAdmin; comptes:
   );
 }
 
-function Synchros({ synchros, fuseau }: { synchros: Synchro[]; fuseau: string }) {
-  return (
-    <section>
-      <h3 className="mb-2.5 text-[23px]">Dernières synchros</h3>
-      {synchros.length === 0 ? (
-        <p>Aucune synchro pour le moment.</p>
-      ) : (
-        <ul className="border-2 border-encre">
-          {synchros.slice(0, 5).map((s) => (
-            <li key={s.id} className="border-b border-filet px-3.5 py-2 last:border-b-0">
-              <p>
-                <strong className={s.etat === "echec" ? "text-invalide" : ""}>
-                  {ETATS[s.etat][0].toUpperCase() + ETATS[s.etat].slice(1)}
-                </strong>
-                , {quand(s.fin ?? s.demandee_le, fuseau)} ({s.origine})
-              </p>
-              {s.etat === "reussie" ? (
-                <p className="text-[15px]">
-                  {s.lues} lues, {s.ajoutees} ajoutées, {s.modifiees} modifiées, {s.supprimees}{" "}
-                  supprimées, {s.illisibles} illisibles
-                </p>
-              ) : null}
-              {s.erreur ? <p className="text-[15px] break-words">{s.erreur}</p> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 async function Detail({ enquete }: { enquete: EnqueteAdmin }) {
   const base = `/admin/enquetes/${enquete.id}`;
   const [niveaux, source, synchros, comptes] = await Promise.all([
@@ -277,9 +241,12 @@ async function Detail({ enquete }: { enquete: EnqueteAdmin }) {
       </div>
       <Niveaux
         key={enquete.id}
-        enqueteId={enquete.id}
         niveaux={niveaux}
         lectureSeule={enquete.statut === "terminee"}
+        ajouter={ajouterNiveau.bind(null, enquete.id)}
+        regler={reglerNiveau.bind(null, enquete.id)}
+        renommer={renommerNiveau.bind(null, enquete.id)}
+        supprimer={supprimerNiveau.bind(null, enquete.id)}
       />
       <Synchros synchros={synchros} fuseau={enquete.fuseau_horaire} />
     </>

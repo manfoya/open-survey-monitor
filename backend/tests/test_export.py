@@ -361,7 +361,7 @@ def test_each_export_leaves_a_trace_without_content(base):
         ("principale", 3, {}),
     ]
     assert set(corps["elements"][0]) == {
-        "id", "membre_id", "username", "fait_le", "filtres", "fiches"
+        "id", "membre_id", "username", "fait_le", "filtres", "filtres_texte", "fiches"
     }
     assert "=1+1" not in traces(base).text
 
@@ -395,3 +395,14 @@ def test_no_message_gives_the_technical_name_of_a_right():
 
     assert set(NOMS_DROITS) == set(Droit)
     assert not any("_" in nom for nom in NOMS_DROITS.values())
+
+
+def test_trace_filters_are_written_in_french():
+    assert export.decrire_filtres({}, {}) == "Toutes les fiches"
+    assert export.decrire_filtres(
+        {"etat": "a_evaluer", "membre_id": 4, "avec_equipe": True, "du": "2026-03-01"},
+        {4: "chef"},
+    ) == "État : À évaluer ; Agent : chef et son équipe ; Depuis le 1er mars 2026"
+    assert export.decrire_filtres({"sans_membre": True, "au": "2026-03-02"}, {}) == (
+        "Fiches sans agent ; Jusqu'au 2 mars 2026"
+    )
