@@ -290,6 +290,9 @@ Seules les soumissions complètes et non supprimées ont une validité.
 
 ### Portail admin
 - Deux pages, Enquêtes et Comptes, chacune avec une liste et le détail de la ligne choisie.
+- L'admin peut placer un compte dans une enquête, à sa création (`ajout` dans `POST /admin/comptes`) ou après (`POST /admin/comptes/{id}/enquetes`) : enquête, niveau (jamais le 1), chef et code agent facultatif. Le compte et l'ajout réussissent ensemble ou pas du tout, avec les règles d'un ajout ordinaire. Une enquête terminée ou sans responsable principal le refuse.
+- L'admin ne donne pas un code détenu par quelqu'un d'autre ni un code qui a des fiches, et le refus est le même dans les deux cas. Pour choisir le chef, `GET /admin/enquetes/{id}/membres` ne donne que l'identifiant et le niveau des membres actifs.
+- `/admin` renvoie vers `/admin/enquetes`.
 - Une confirmation est demandée avant de terminer une enquête, désactiver un compte ou remplacer un responsable principal.
 - Les cases d'un niveau s'enregistrent à chaque appui. Le droit `exporter_fiches` est visible mais ne se change pas ici. Une enquête terminée se lit seulement et peut être rouverte.
 - Le secret d'une source n'est jamais réaffiché : des champs vides le conservent.

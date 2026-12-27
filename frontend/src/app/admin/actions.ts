@@ -137,6 +137,26 @@ export async function supprimerNiveau(enqueteId: number, niveauId: number) {
   });
 }
 
+/** Les champs d'ajout à une enquête, ou rien si aucune n'est choisie. */
+function ajout(donnees: FormData) {
+  if (!texte(donnees, "enquete_id")) return undefined;
+  return {
+    enquete_id: Number(texte(donnees, "enquete_id")),
+    niveau_id: Number(texte(donnees, "niveau_id")),
+    chef_id: Number(texte(donnees, "chef_id")),
+    code_agent: texte(donnees, "code_agent") || null,
+  };
+}
+
+export async function ajouterAUneEnquete(compteId: number, donnees: FormData) {
+  return tenter(async () => {
+    await api(`/admin/comptes/${entier(compteId)}/enquetes`, {
+      method: "POST",
+      corps: ajout(donnees) ?? {},
+    });
+  });
+}
+
 export async function creerCompte(donnees: FormData) {
   return tenter(async () => {
     const compte = await api<{ id: number }>("/admin/comptes", {
@@ -145,6 +165,7 @@ export async function creerCompte(donnees: FormData) {
         username: texte(donnees, "username"),
         password: String(donnees.get("password") ?? ""),
         est_admin: donnees.get("est_admin") === "on",
+        ajout: ajout(donnees),
       },
     });
     return `/admin/comptes?compte=${compte.id}#detail`;

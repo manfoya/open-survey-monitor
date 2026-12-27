@@ -149,3 +149,71 @@ for (const { nom, viewport } of TAILLES) {
     });
   });
 }
+
+test("créer un compte et le placer dans une enquête", async ({ page }) => {
+  await seConnecter(page, "admin.fictif");
+  const dialogue = page.getByRole("dialog");
+  const detail = page.getByRole("region", { name: "Détail du compte" });
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin\/enquetes$/);
+  await page.getByRole("link", { name: "Comptes" }).click();
+
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+  await dialogue.getByLabel("Identifiant du compte").fill("ajoute.direct");
+  await dialogue.getByLabel("Mot de passe").fill(NOUVEAU);
+  const enquetes = dialogue.getByLabel(/Ajouter à une enquête/);
+  await expect(enquetes.getByRole("option", { name: "Enquête Neuve" })).toHaveCount(0);
+
+  // Sans responsable principal : on le dit, et rien ne part.
+  await enquetes.selectOption("Enquête Gamma");
+  await expect(dialogue.getByText("Nommez d'abord le responsable principal")).toBeVisible();
+  await dialogue.getByRole("button", { name: "Créer" }).click();
+  await expect(dialogue).toBeVisible();
+
+  await enquetes.selectOption("Enquête Alpha");
+  await expect(dialogue.getByLabel("Niveau", { exact: true }).getByRole("option", { name: "Directeur" })).toHaveCount(
+    0,
+  );
+  await dialogue.getByLabel("Niveau", { exact: true }).selectOption("Enquêteur");
+  await dialogue.getByLabel("Chef", { exact: true }).selectOption({ label: "chef, Chef d'équipe" });
+  await dialogue.getByLabel("Code agent").fill("A-77");
+  await dialogue.getByRole("button", { name: "Créer" }).click();
+  await expect(dialogue).toHaveCount(0);
+  await expect(detail.getByRole("heading", { name: "ajoute.direct" })).toBeVisible();
+  await expect(detail).toContainText("Enquête Alpha");
+
+  // Un code déjà donné : ni compte ni ajout.
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+  await dialogue.getByLabel("Identifiant du compte").fill("code.pris");
+  await dialogue.getByLabel("Mot de passe").fill(NOUVEAU);
+  await dialogue.getByLabel(/Ajouter à une enquête/).selectOption("Enquête Alpha");
+  await dialogue.getByLabel("Niveau", { exact: true }).selectOption("Enquêteur");
+  await dialogue.getByLabel("Chef", { exact: true }).selectOption({ label: "chef, Chef d'équipe" });
+  await dialogue.getByLabel("Code agent").fill("A-77");
+  await dialogue.getByRole("button", { name: "Créer" }).click();
+  await expect(dialogue.getByRole("alert")).toContainText("ne peut pas être donné");
+  await dialogue.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("link", { name: /code\.pris/ })).toHaveCount(0);
+});
+
+test("un compte sans enquête : quoi faire ensuite, puis l'ajout", async ({ page }) => {
+  await seConnecter(page, "admin.fictif");
+  const dialogue = page.getByRole("dialog");
+  const detail = page.getByRole("region", { name: "Détail du compte" });
+  await page.goto("/admin/comptes");
+
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+  await dialogue.getByLabel("Identifiant du compte").fill("plus.tard");
+  await dialogue.getByLabel("Mot de passe").fill(NOUVEAU);
+  await dialogue.getByRole("button", { name: "Créer" }).click();
+  await expect(detail.getByRole("status")).toContainText("aucune enquête");
+
+  await detail.getByRole("button", { name: "Ajouter à une enquête" }).click();
+  await dialogue.getByLabel("Enquête", { exact: true }).selectOption("Enquête Alpha");
+  await dialogue.getByLabel("Niveau", { exact: true }).selectOption("Chef d'équipe");
+  await dialogue.getByLabel("Chef", { exact: true }).selectOption({ label: "principale, Directeur" });
+  await dialogue.getByRole("button", { name: "Ajouter" }).click();
+  await expect(dialogue).toHaveCount(0);
+  await expect(detail).toContainText("Enquête Alpha");
+  await expect(detail.getByRole("status")).toHaveCount(0);
+});

@@ -19,10 +19,29 @@ def _fuseau_connu(valeur):
     return valeur
 
 
+def _code_vide_est_absent(valeur):
+    return (valeur.strip() or None) if valeur is not None else None
+
+
+Identifiant = Annotated[int, Field(ge=1, le=2**31 - 1)]
+
+
+class AjoutIn(BaseModel):
+    """L'admin place un compte dans une enquête."""
+
+    enquete_id: Identifiant
+    niveau_id: Identifiant
+    chef_id: Identifiant
+    code_agent: Optional[str] = None
+
+    _code = field_validator("code_agent")(_code_vide_est_absent)
+
+
 class CompteCreate(BaseModel):
     username: Texte
     password: str
     est_admin: bool = False
+    ajout: Optional[AjoutIn] = None
 
     _password = field_validator("password")(verifier_mot_de_passe)
 
@@ -104,6 +123,14 @@ class NiveauOut(BaseModel):
     multi_enquetes: bool
 
 
+class MembreAdminOut(BaseModel):
+    """Ce que l'admin voit d'un membre pour choisir un chef : rien sur ses fiches."""
+
+    membre_id: int
+    username: str
+    niveau_id: int
+
+
 class ResponsableIn(BaseModel):
     username: Texte
 
@@ -113,10 +140,6 @@ class MoiOut(BaseModel):
     niveau: NiveauOut
     chef_id: Optional[int]
     code_agent: Optional[str]
-
-
-def _code_vide_est_absent(valeur):
-    return (valeur.strip() or None) if valeur is not None else None
 
 
 class MembreCreate(BaseModel):

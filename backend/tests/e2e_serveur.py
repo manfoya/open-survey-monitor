@@ -79,6 +79,8 @@ def remplir():
         second.multi_enquetes = True
         db.commit()
         fabriques.membre(db, beta, "seconde", 2, chef_beta)
+        # Sans responsable principal : personne ne peut encore y être ajouté.
+        fabriques.enquete(db, nom="Enquête Gamma")
 
 
 if __name__ == "__main__":

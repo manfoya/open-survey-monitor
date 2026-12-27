@@ -36,6 +36,8 @@ export type Enquete = {
 
 export type EnqueteAdmin = Enquete & { responsable: Compte | null };
 
+export type MembreAdmin = { membre_id: number; username: string; niveau_id: number };
+
 export type Niveau = {
   id: number;
   position: number;

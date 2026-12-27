@@ -1,5 +1,5 @@
 /** Les briques communes : coins droits, bordures de 2 px, 44 px de haut au minimum. */
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 type Variante = "plein" | "contour" | "retrait";
 
@@ -44,10 +44,12 @@ export function Selection({
   children,
   ...reste
 }: ComponentProps<"select"> & { libelle: string }) {
+  // Sans cela, le nom de la liste reprendrait aussi le texte de ses choix.
+  const id = useId();
   return (
     <label className="block font-bold">
-      {libelle}
-      <select className={SAISIE} {...reste}>
+      <span id={id}>{libelle}</span>
+      <select className={SAISIE} aria-labelledby={id} {...reste}>
         {children}
       </select>
     </label>
