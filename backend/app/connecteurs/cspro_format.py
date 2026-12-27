@@ -8,6 +8,7 @@ attendue est refusé : mieux vaut un échec qu'une donnée fausse.
 """
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Optional
@@ -227,37 +228,44 @@ def _libelle(objet: dict, defaut: str) -> str:
 # Fiches
 
 class _Invalide(Exception):
-    pass
+    """La raison, qui nomme un élément du dictionnaire mais jamais sa réponse."""
 
 
 def lire_fiche(dictionnaire: Dictionnaire, fiche) -> SoumissionSource:
-    """Seules les réponses aux variables du dictionnaire sont gardées."""
+    """
+    Seules les réponses aux variables du dictionnaire sont gardées. Une fiche qui n'a
+    pas la forme attendue est signalée illisible, avec son identifiant.
+    """
     identifiant = fiche.get("uuid") if isinstance(fiche, dict) else None
     if not isinstance(identifiant, str) or not identifiant:
         raise ErreurSource("CSWeb renvoie une fiche sans identifiant.")
+    if fiche.get("deleted"):
+        # Le filtre n'est plus respecté : c'est CSWeb qui a changé, pas la fiche.
+        raise ErreurSource("CSWeb renvoie une fiche supprimée : sa version a peut-être changé.")
     try:
-        if fiche.get("deleted"):
-            raise _Invalide
         partielle = fiche.get("partialSave")
-        if partielle is not None and partielle.get("mode") not in ("add", "modify", "verify"):
-            raise _Invalide
-        if dictionnaire.racine.nom not in fiche and ("level-1" in fiche or "caseids" in fiche):
-            raise ErreurSource(
-                f"La fiche « {identifiant} » a été envoyée par une version de CSEntry "
-                "antérieure à 8.0, dont le format n'est pas pris en charge."
-            )
-        racine = fiche[dictionnaire.racine.nom]
-        connus = {c.nom for c in dictionnaire.racine.identifiants}
-        connus |= {e.nom for e in dictionnaire.racine.enregistrements}
+        if partielle is not None and (
+            not isinstance(partielle, dict)
+            or partielle.get("mode") not in ("add", "modify", "verify")
+        ):
+            raise _Invalide("état d'enregistrement partiel inconnu")
+        niveau = dictionnaire.racine
+        if niveau.nom not in fiche:
+            if "level-1" in fiche or "caseids" in fiche:
+                raise _Invalide(
+                    "envoyée par une version de CSEntry antérieure à 8.0, "
+                    "dont le format n'est pas pris en charge"
+                )
+            raise _Invalide(f"le niveau {niveau.nom} est absent")
+        racine = _objet(fiche[niveau.nom], niveau.nom)
+        connus = {c.nom for c in niveau.identifiants} | {e.nom for e in niveau.enregistrements}
         # Aucun nom connu : le format a changé, la fiche n'est pas vide pour autant.
         if not connus & set(racine):
-            raise _Invalide
+            raise _Invalide(f"le niveau {niveau.nom} ne contient rien du dictionnaire")
         valeurs = {}
-        _lire_niveau(dictionnaire.racine, racine, valeurs)
-    except (_Invalide, KeyError, TypeError, AttributeError):
-        raise ErreurSource(
-            f"La fiche « {identifiant} » n'a pas la forme attendue par son dictionnaire."
-        ) from None
+        _lire_niveau(niveau, racine, valeurs)
+    except _Invalide as raison:
+        return SoumissionSource(identifiant, {}, illisible=str(raison))
 
     reponses = {
         nom: valeur for nom, valeur in valeurs.items()
@@ -266,29 +274,33 @@ def lire_fiche(dictionnaire: Dictionnaire, fiche) -> SoumissionSource:
     return SoumissionSource(identifiant, reponses, partielle is not None)
 
 
-def _objet(valeur) -> dict:
+def _objet(valeur, nom: str) -> dict:
     # CSWeb (PHP) rend un objet vide sous la forme d'une liste vide.
     if valeur == []:
         return {}
     if not isinstance(valeur, dict):
-        raise _Invalide
+        raise _Invalide(f"{nom} : forme inattendue")
     return valeur
 
 
-def _liste(valeur, maximum: int = None) -> list:
-    if not isinstance(valeur, list) or (maximum is not None and len(valeur) > maximum):
-        raise _Invalide
+def _liste(valeur, nom: str, maximum: int = None) -> list:
+    if not isinstance(valeur, list):
+        raise _Invalide(f"{nom} : forme inattendue")
+    if maximum is not None and len(valeur) > maximum:
+        raise _Invalide(f"{nom} : plus d'occurrences que le dictionnaire n'en prévoit")
     return valeur
 
 
 def _lire_niveau(niveau: Niveau, objet: dict, valeurs: dict):
     _lire_champs(niveau.identifiants, objet, valeurs)
     for enregistrement in niveau.enregistrements:
-        for occurrence in _liste(objet.get(enregistrement.nom, []), enregistrement.maximum):
-            _lire_champs(enregistrement.champs, _objet(occurrence), valeurs)
+        nom = enregistrement.nom
+        for occurrence in _liste(objet.get(nom, []), nom, enregistrement.maximum):
+            _lire_champs(enregistrement.champs, _objet(occurrence, nom), valeurs)
     if niveau.sous_niveau:
-        for enfant in _liste(objet.get(niveau.sous_niveau.nom, [])):
-            _lire_niveau(niveau.sous_niveau, _objet(enfant), valeurs)
+        nom = niveau.sous_niveau.nom
+        for enfant in _liste(objet.get(nom, []), nom):
+            _lire_niveau(niveau.sous_niveau, _objet(enfant, nom), valeurs)
 
 
 def _lire_champs(champs: list, objet: dict, valeurs: dict):
@@ -296,7 +308,7 @@ def _lire_champs(champs: list, objet: dict, valeurs: dict):
         if champ.nature == "binaire":
             continue
         if champ.occurrences > 1:
-            recues = _liste(objet.get(champ.nom, []), champ.occurrences)
+            recues = _liste(objet.get(champ.nom, []), champ.nom, champ.occurrences)
             lues = [_reponse(champ, r) for r in recues]
             lues += [None] * (champ.occurrences - len(lues))
         else:
@@ -308,22 +320,24 @@ def _lire_champs(champs: list, objet: dict, valeurs: dict):
 
 
 def _reponse(champ: Champ, recue):
-    recue = _objet(recue)
+    recue = _objet(recue, champ.nom)
     if set(recue) - CLES_REPONSE:
-        raise _Invalide
+        raise _Invalide(f"{champ.nom} : forme inattendue")
     code = recue.get("code")
     if code is None:
         return None
     if champ.nature == "numeric":
         if isinstance(code, (int, float)) and not isinstance(code, bool):
+            if isinstance(code, float) and not math.isfinite(code):
+                raise _Invalide(f"{champ.nom} : nombre illisible")
             return code
         if isinstance(code, str) and code.upper() == "NOTAPPL":
             return None
         if isinstance(code, str) and code.upper() in VALEURS_SPECIALES:
             return code.upper()
-        raise _Invalide
+        raise _Invalide(f"{champ.nom} : nombre attendu")
     if not isinstance(code, str):
-        raise _Invalide
+        raise _Invalide(f"{champ.nom} : texte attendu")
     if champ.longueur_code:
         morceaux = (
             code[i:i + champ.longueur_code].rstrip()

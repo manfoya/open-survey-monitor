@@ -173,6 +173,21 @@ def test_a_survey_synchronised_from_csweb(db, serveur, enquete_cspro):
     assert (synchro.lues, synchro.modifiees, synchro.supprimees) == (2, 0, 1)
 
 
+def test_an_unreadable_case_does_not_block_the_others(db, serveur, enquete_cspro):
+    serveur.envoyer([fiche(1), fiche(2)])
+    synchroniser(db, enquete_cspro)
+    serveur.envoyer([fiche(2, revision=2, HH_TENURE="pas un nombre"), fiche(3)])
+
+    synchro = synchroniser(db, enquete_cspro)
+
+    assert synchro.etat == EtatSynchro.reussie, synchro.erreur
+    assert (synchro.lues, synchro.ajoutees, synchro.supprimees, synchro.illisibles) == (3, 1, 0, 1)
+    assert synchro.fiches_illisibles == [
+        {"id_source": fiche(2)["uuid"], "raison": "HH_TENURE : nombre attendu"}
+    ]
+    assert soumissions(db, enquete_cspro)[fiche(2)["uuid"]].reponses["HH_TENURE"] == 1
+
+
 def publication(nom: str, *items) -> str:
     def nomme(nom, **champs):
         return {"name": nom, "labels": [{"text": nom.title()}], **champs}
