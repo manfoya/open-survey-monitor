@@ -1,0 +1,327 @@
+{
+ "jeton": {
+  "statut": 200,
+  "corps": {
+   "user": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "roleName": "Lecture seule"
+   },
+   "credentials": {
+    "access_token": "jeton-fictif",
+    "expires_in": 3600,
+    "token_type": "Bearer",
+    "scope": null,
+    "refresh_token": "jeton-fictif"
+   }
+  }
+ },
+ "page_1": {
+  "statut": 200,
+  "corps": {
+   "cases": [
+    {
+     "key": "0101001A00001",
+     "uuid": "e5cd0994-ca35-5aec-89f1-1a8c221984f3",
+     "label": "Ménage fictif 1",
+     "HOUSEHOLD_QUEST": {
+      "HH_PROVINCE": {
+       "code": 1
+      },
+      "HH_DISTRICT": {
+       "code": 1
+      },
+      "HH_EA": {
+       "code": 1
+      },
+      "HH_SEGMENT": {
+       "code": "A"
+      },
+      "HH_NUMBER": {
+       "code": 1
+      },
+      "POPULATION_RECORD": [
+       {
+        "HH_NAME": {
+         "code": "Awa Fictive"
+        },
+        "HH_SEX": {
+         "code": 2
+        },
+        "HH_AGE": {
+         "code": 30
+        }
+       },
+       {
+        "HH_NAME": {
+         "code": "Koffi Fictif"
+        },
+        "HH_SEX": {
+         "code": 1
+        },
+        "HH_AGE": []
+       }
+      ],
+      "DWELLING_UNIT_RECORD": [
+       {
+        "HH_TENURE": {
+         "code": 1
+        }
+       }
+      ],
+      "METADATA_RECORD": [
+       {
+        "HH_INTERVIEWER_CODE": {
+         "code": "A1"
+        },
+        "HH_START_INTERVIEW_TIME": {
+         "code": 1767603600
+        },
+        "HH_END_INTERVIEW_TIME": {
+         "code": 1767605400
+        },
+        "HH_GPS_LATITUDE": {
+         "code": 6.37
+        },
+        "HH_GPS_LONGITUDE": {
+         "code": 2.42
+        }
+       }
+      ]
+     },
+     "clock": [
+      {
+       "deviceId": "0a0027000009",
+       "revision": 1
+      }
+     ]
+    },
+    {
+     "key": "0101001A00002",
+     "uuid": "459c88b2-21ed-53ef-a9df-640d64a1e1b0",
+     "label": "Ménage fictif 2",
+     "partialSave": {
+      "mode": "add",
+      "name": "HH_TENURE"
+     },
+     "HOUSEHOLD_QUEST": {
+      "HH_PROVINCE": {
+       "code": 1
+      },
+      "HH_DISTRICT": {
+       "code": 1
+      },
+      "HH_EA": {
+       "code": 1
+      },
+      "HH_SEGMENT": {
+       "code": "A"
+      },
+      "HH_NUMBER": {
+       "code": 2
+      },
+      "POPULATION_RECORD": [
+       {
+        "HH_NAME": {
+         "code": "Awa Fictive"
+        },
+        "HH_SEX": {
+         "code": 2
+        },
+        "HH_AGE": {
+         "code": 30
+        }
+       },
+       {
+        "HH_NAME": {
+         "code": "Koffi Fictif"
+        },
+        "HH_SEX": {
+         "code": 1
+        },
+        "HH_AGE": []
+       }
+      ],
+      "DWELLING_UNIT_RECORD": [
+       {
+        "HH_TENURE": {
+         "code": 1
+        }
+       }
+      ],
+      "METADATA_RECORD": [
+       {
+        "HH_INTERVIEWER_CODE": {
+         "code": "A1"
+        },
+        "HH_START_INTERVIEW_TIME": {
+         "code": 1767603600
+        },
+        "HH_END_INTERVIEW_TIME": {
+         "code": 1767605400
+        },
+        "HH_GPS_LATITUDE": {
+         "code": 6.37
+        },
+        "HH_GPS_LONGITUDE": {
+         "code": 2.42
+        }
+       }
+      ]
+     },
+     "clock": [
+      {
+       "deviceId": "0a0027000009",
+       "revision": 1
+      }
+     ]
+    }
+   ],
+   "metadata": [
+    {
+     "position": 3,
+     "revision": 2
+    },
+    {
+     "position": 4,
+     "revision": 2
+    }
+   ]
+  }
+ },
+ "page_2": {
+  "statut": 200,
+  "corps": {
+   "cases": [
+    {
+     "key": "0101001A00004",
+     "uuid": "709c50bc-de57-5cf1-b1f8-c084555c7647",
+     "label": "Ménage fictif 4",
+     "HOUSEHOLD_QUEST": {
+      "HH_PROVINCE": {
+       "code": 1
+      },
+      "HH_DISTRICT": {
+       "code": 1
+      },
+      "HH_EA": {
+       "code": 1
+      },
+      "HH_SEGMENT": {
+       "code": "A"
+      },
+      "HH_NUMBER": {
+       "code": 4
+      },
+      "POPULATION_RECORD": [
+       {
+        "HH_NAME": {
+         "code": "Awa Fictive"
+        },
+        "HH_SEX": {
+         "code": 2
+        },
+        "HH_AGE": {
+         "code": 30
+        }
+       },
+       {
+        "HH_NAME": {
+         "code": "Koffi Fictif"
+        },
+        "HH_SEX": {
+         "code": 1
+        },
+        "HH_AGE": []
+       }
+      ],
+      "DWELLING_UNIT_RECORD": [
+       {
+        "HH_TENURE": {
+         "code": "MISSING"
+        }
+       }
+      ],
+      "METADATA_RECORD": [
+       {
+        "HH_INTERVIEWER_CODE": {
+         "code": "A1"
+        },
+        "HH_START_INTERVIEW_TIME": {
+         "code": 1767603600
+        },
+        "HH_END_INTERVIEW_TIME": {
+         "code": 1767605400
+        },
+        "HH_GPS_LATITUDE": [],
+        "HH_GPS_LONGITUDE": {
+         "code": 2.42
+        }
+       }
+      ]
+     },
+     "clock": [
+      {
+       "deviceId": "0a0027000009",
+       "revision": 1
+      }
+     ]
+    }
+   ],
+   "metadata": [
+    {
+     "position": 6,
+     "revision": 2
+    }
+   ]
+  }
+ },
+ "page_vide": {
+  "statut": 200,
+  "corps": {
+   "cases": [],
+   "metadata": []
+  }
+ },
+ "comptage": {
+  "statut": 200,
+  "corps": {
+   "count": 3
+  }
+ },
+ "mauvais_identifiants": {
+  "statut": 401,
+  "corps": {
+   "type": "error",
+   "status": 401,
+   "code": "invalid_grant",
+   "message": "Invalid username and password combination"
+  }
+ },
+ "dictionnaire_inconnu": {
+  "statut": 404,
+  "corps": {
+   "type": "error",
+   "status": 404,
+   "code": "dictionary_not_found",
+   "message": "Dictionary INCONNU does not exist"
+  }
+ },
+ "droits_insuffisants": {
+  "statut": 403,
+  "corps": {
+   "type": "error",
+   "status": 403,
+   "code": "access_denied",
+   "message": "Access denied"
+  }
+ },
+ "jeton_refuse": {
+  "statut": 401,
+  "corps": {
+   "type": "error",
+   "status": 401,
+   "code": "Unauthorized",
+   "message": "Unauthorized "
+  }
+ }
+}
