@@ -74,6 +74,21 @@ class Nombres(BaseModel):
     statuts_vides: int
 
 
+class NombresParValidite(BaseModel):
+    valides: int
+    invalides: int
+    a_evaluer: int
+
+
+class NombresDuJour(NombresParValidite):
+    jour: date
+
+
+class ParJour(BaseModel):
+    jours: list[NombresDuJour]
+    sans_date: NombresParValidite
+
+
 class DecisionIn(BaseModel):
     decision: Decision
     # Celle de la soumission telle qu'elle a été lue.

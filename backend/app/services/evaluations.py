@@ -4,9 +4,10 @@
 import hashlib
 import hmac
 import json
+from collections import defaultdict
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_
+from sqlalchemy import Date, cast, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.security import SECRET_KEY
@@ -75,6 +76,12 @@ def a_evaluer(db: Session, moi: Membre, page: int, taille: int):
     return _paginer(requete, page, taille)
 
 
+CLES_VALIDITE = {
+    Validite.valide: "valides", Validite.invalide: "invalides",
+    Validite.a_evaluer: "a_evaluer",
+}
+
+
 def nombres(db: Session, moi: Membre) -> dict:
     lignes = (
         _visibles(db, moi).filter(Soumission.supprimee_le.is_(None))
@@ -84,13 +91,9 @@ def nombres(db: Session, moi: Membre) -> dict:
     totaux = dict.fromkeys(
         ["valides", "invalides", "a_evaluer", "partielles", "refus", "statuts_vides"], 0
     )
-    cles = {
-        Validite.valide: "valides", Validite.invalide: "invalides",
-        Validite.a_evaluer: "a_evaluer",
-    }
     for statut, validite, nombre in lignes:
         if statut == StatutSoumission.complet:
-            totaux[cles[validite]] += nombre
+            totaux[CLES_VALIDITE[validite]] += nombre
         elif statut == StatutSoumission.partiel:
             totaux["partielles"] += nombre
         elif statut == StatutSoumission.refus:
@@ -98,6 +101,31 @@ def nombres(db: Session, moi: Membre) -> dict:
         else:
             totaux["statuts_vides"] += nombre
     return totaux
+
+
+def par_jour(db: Session, moi: Membre) -> dict:
+    """
+    Soumissions ayant une validité, par jour d'entretien (sinon jour du début, dans le
+    fuseau de l'enquête). Le jour d'une décision ne compte jamais.
+    """
+    jour = func.coalesce(
+        Soumission.date_entretien,
+        cast(func.timezone(moi.enquete.fuseau_horaire, Soumission.debut), Date),
+    ).label("jour")
+    lignes = (
+        _visibles(db, moi)
+        .filter(Soumission.validite.isnot(None), Soumission.supprimee_le.is_(None))
+        .with_entities(jour, Soumission.validite, func.count())
+        .group_by(jour, Soumission.validite).all()
+    )
+    totaux = defaultdict(lambda: dict.fromkeys(CLES_VALIDITE.values(), 0))
+    for date_jour, validite, nombre in lignes:
+        totaux[date_jour][CLES_VALIDITE[validite]] += nombre
+    sans_date = totaux.pop(None, dict.fromkeys(CLES_VALIDITE.values(), 0))
+    return {
+        "jours": [{"jour": d, **totaux[d]} for d in sorted(totaux)],
+        "sans_date": sans_date,
+    }
 
 
 def accessibles(db: Session, moi: Membre, ids: set) -> set:
