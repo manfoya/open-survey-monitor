@@ -324,6 +324,10 @@ Seules les soumissions complètes et non supprimées ont une validité.
 ### Page Suivi
 La semaine en cours (fuseau de l'enquête) et les précédentes, jamais les suivantes. Le dimanche n'est affiché que s'il a des fiches. Une case montre les fiches à évaluer de l'agent ce jour-là. Avec `gerer_regles`, la dernière synchro et ses fiches illisibles.
 
+### Décisions dans l'interface
+- Le détail donne `actions` : les décisions permises à la personne sur cette fiche, et `motif_obligatoire`. Elles viennent des mêmes règles que l'enregistrement, mais ne sont qu'une aide à l'affichage : le serveur revérifie tout. Aucune sur une enquête terminée ; une décision qui s'applique déjà n'est pas reproposée.
+- Les mêmes boutons sont sur la page À évaluer et dans le détail d'une fiche. Après une décision, À évaluer passe à la suivante. Un refus 409 recharge la fiche ; sans réponse du serveur : « Décision non enregistrée, réessayez. » Un double appui n'envoie qu'une décision.
+
 ### Agents par jour
 `GET /{enquete_id}/soumissions/agents-par-jour?du=&au=`, 31 jours au maximum : par membre et par jour (tous les jours de la période, zéros compris), le nombre de fiches non supprimées, quel que soit leur statut, et le nombre à évaluer, avec les totaux par membre, par jour et général.
 - Sont listés les membres visibles dont le niveau a `collecter`, et tout membre visible, même retiré, qui a des fiches sur la période. Le niveau 1, qui a tous les droits, n'apparaît que s'il a des fiches. Chacun compte ses propres fiches, pas celles de son équipe.

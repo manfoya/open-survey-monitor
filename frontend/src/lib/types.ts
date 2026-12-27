@@ -130,7 +130,13 @@ export type Decision = {
   libelles: string[] | null;
 };
 
+export type DecisionPermise = {
+  decision: "validee" | "rejetee";
+  motif_obligatoire: boolean;
+};
+
 export type FicheComplete = Fiche & {
+  actions: DecisionPermise[];
   position: { texte: string; sur_la_carte: boolean } | null;
   decisions: Decision[];
   importantes: Reponse[];

@@ -89,11 +89,18 @@ class ReponseLisible(BaseModel):
     modalite: Any
 
 
+class DecisionPermise(BaseModel):
+    decision: Decision
+    motif_obligatoire: bool
+
+
 class SoumissionDetail(SoumissionOut):
     reponses: dict[str, Any]
     # Distance à la zone du jour. Vide sans voir_details_controles.
     position: Optional[Position] = None
     decisions: list[DecisionOut]
+    # Une aide à l'affichage : l'enregistrement revérifie tout.
+    actions: list[DecisionPermise]
     # Les variables choisies, dans l'ordre choisi.
     importantes: list[ReponseLisible]
     # Les questions répondues, dans l'ordre du questionnaire.

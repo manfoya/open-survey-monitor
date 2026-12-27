@@ -27,7 +27,12 @@ export default async function Fiche({
           ← Toutes les fiches
         </Link>
         {fiche ? (
-          <DetailFiche enqueteId={enqueteId} fiche={fiche} fuseau={ctx.enquete.fuseau_horaire} />
+          <DetailFiche
+            enqueteId={enqueteId}
+            fiche={fiche}
+            fuseau={ctx.enquete.fuseau_horaire}
+            ici={`/enquetes/${enqueteId}/fiches/${fiche.id}${ecrireFiltres(lireFiltres(adresse), page)}`}
+          />
         ) : (
           <>
             <h1 className="text-3xl">Fiche introuvable</h1>
