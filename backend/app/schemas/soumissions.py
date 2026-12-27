@@ -115,6 +115,34 @@ class ParJour(BaseModel):
     sans_date: NombresParValidite
 
 
+class Comptes(BaseModel):
+    total: int
+    a_evaluer: int
+
+
+class ComptesDuJour(Comptes):
+    jour: date
+
+
+class Bilan(Comptes):
+    jours: list[ComptesDuJour]
+
+
+class BilanMembre(Bilan):
+    membre_id: int
+    agent: str
+    retire: bool
+
+
+class AgentsParJour(Bilan):
+    du: date
+    au: date
+    membres: list[BilanMembre]
+    # Niveau 1 seulement.
+    sans_membre: Optional[Bilan]
+    sans_date: Comptes
+
+
 class DecisionIn(BaseModel):
     decision: Decision
     # Celle de la soumission telle qu'elle a été lue.

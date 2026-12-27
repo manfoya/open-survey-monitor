@@ -285,6 +285,11 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Chaque fiche porte `agent` (l'identifiant du compte, vide sans membre) et `zones` : celles qui s'appliquent à l'agent ce jour-là, comme pour le contrôle GPS (les siennes, sinon celles de son chef le plus proche qui en a). Vide sans membre ou sans jour.
 - Les listes ne renvoient pas `reponses` : seul le détail les donne.
 
+### Agents par jour
+`GET /{enquete_id}/soumissions/agents-par-jour?du=&au=`, 31 jours au maximum : par membre et par jour (tous les jours de la période, zéros compris), le nombre de fiches non supprimées, quel que soit leur statut, et le nombre à évaluer, avec les totaux par membre, par jour et général.
+- Sont listés les membres visibles dont le niveau a `collecter`, et tout membre visible, même retiré, qui a des fiches sur la période. Chacun compte ses propres fiches, pas celles de son équipe.
+- Les totaux sont ceux des membres. Les fiches sans membre (niveau 1 seulement) et les fiches sans jour (toutes périodes) sont données à part.
+
 ### Valeurs reçues
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
 - `GET /{enquete_id}/valeurs-recues/agent` (`gerer_membres`) : les codes libres, ceux du membre connecté et ceux des personnes placées sous lui, membres retirés compris ; tous pour le niveau 1. Pour chacun : le nombre de fiches et `libre`. Un code détenu par quelqu'un d'autre n'apparaît pas. Un code gardé par un membre retiré n'est pas libre.
