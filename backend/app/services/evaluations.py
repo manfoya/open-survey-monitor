@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.security import SECRET_KEY
 from app.models.controles import Decision, Evaluation
 from app.models.donnees import Soumission, StatutSoumission, Validite
-from app.models.enquetes import Droit, Membre
+from app.models.enquetes import Droit, Membre, StatutEnquete
 from app.models.users import User
 from app.services.controles import (
     Zonage, appliquer_validite, empreinte, evaluable, jour_entretien, problemes, validite_machine,
@@ -263,29 +263,20 @@ def version(soumission: Soumission) -> str:
     return hmac.new(SECRET_KEY.encode(), json.dumps(contenu).encode(), hashlib.sha256).hexdigest()
 
 
-def decider(
-    db: Session, moi: Membre, soumission_id: int, decision: Decision,
-    version_vue: str, motif: str = None,
-):
-    """L'appelant doit avoir verrouillé l'enquête."""
-    verifier_modifiable(moi.enquete)
-    soumission = lire(db, moi, soumission_id)
+def _verifier_fiche(moi: Membre, soumission: Soumission):
     if soumission.membre_id == moi.id:
         raise HTTPException(status_code=403, detail="Personne n'évalue ses propres soumissions.")
     if not evaluable(soumission):
         raise HTTPException(
             status_code=409, detail="Seule une soumission complète et présente s'évalue."
         )
-    if version_vue != version(soumission):
-        raise HTTPException(
-            status_code=409,
-            detail="La soumission a changé depuis que vous l'avez lue : relisez-la avant de décider.",
-        )
 
-    resultats = {c.type_regle: c.resultat for c in soumission.controles}
-    machine = validite_machine(resultats)
-    precedentes = decisions(db, soumission.id)
-    precedente = precedentes[-1] if precedentes else None
+
+def _verifier_decision(
+    db: Session, moi: Membre, soumission: Soumission, decision: Decision, precedente: Evaluation
+) -> bool:
+    """Refuse la décision si elle n'est pas permise, sinon dit si le motif est obligatoire."""
+    machine = validite_machine({c.type_regle: c.resultat for c in soumission.controles})
 
     # Une validation dont les réponses ont changé depuis ne protège plus son auteur.
     perimee = bool(precedente) and (
@@ -323,9 +314,55 @@ def decider(
             status_code=403,
             detail=f"Droit requis : {' ou '.join(d.value for d in droits)}.",
         )
-    if not motif and (motif_exige or precedente):
+    return motif_exige or bool(precedente)
+
+
+def decisions_permises(db: Session, moi: Membre, soumission: Soumission) -> list:
+    """
+    Pour l'affichage des boutons seulement : decider revérifie tout. Une décision qui
+    s'applique déjà n'est pas reproposée.
+    """
+    if moi.enquete.statut == StatutEnquete.terminee:
+        return []
+    precedentes = decisions(db, soumission.id)
+    precedente = precedentes[-1] if precedentes else None
+    permises = []
+    for decision in Decision:
+        acquise = bool(precedente) and precedente.decision == decision and (
+            (soumission.validite == Validite.valide) if decision == Decision.validee
+            else not soumission.reponses_changees_depuis_rejet
+        )
+        if acquise:
+            continue
+        try:
+            _verifier_fiche(moi, soumission)
+            motif = _verifier_decision(db, moi, soumission, decision, precedente)
+        except HTTPException:
+            continue
+        permises.append({"decision": decision, "motif_obligatoire": motif})
+    return permises
+
+
+def decider(
+    db: Session, moi: Membre, soumission_id: int, decision: Decision,
+    version_vue: str, motif: str = None,
+):
+    """L'appelant doit avoir verrouillé l'enquête."""
+    verifier_modifiable(moi.enquete)
+    soumission = lire(db, moi, soumission_id)
+    _verifier_fiche(moi, soumission)
+    if version_vue != version(soumission):
+        raise HTTPException(
+            status_code=409,
+            detail="La fiche a changé depuis que vous l'avez lue : relisez-la avant de décider.",
+        )
+
+    precedentes = decisions(db, soumission.id)
+    precedente = precedentes[-1] if precedentes else None
+    if _verifier_decision(db, moi, soumission, decision, precedente) and not motif:
         raise HTTPException(status_code=400, detail="Un motif est obligatoire.")
 
+    resultats = {c.type_regle: c.resultat for c in soumission.controles}
     evaluation = Evaluation(
         soumission_id=soumission.id, membre_id=moi.id, decision=decision, motif=motif,
         problemes=sorted(list(p) for p in problemes(resultats)),

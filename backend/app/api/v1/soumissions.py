@@ -100,6 +100,7 @@ def _detail(db: Session, soumission: Soumission, membre: Membre) -> SoumissionDe
         reponses=soumission.reponses,
         importantes=importantes,
         fiche=fiche,
+        actions=evaluations.decisions_permises(db, membre, soumission),
         position=problemes.Descripteur(db, membre).position(soumission) if detail else None,
         decisions=[
             DecisionOut(

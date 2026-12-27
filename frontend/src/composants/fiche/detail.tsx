@@ -12,6 +12,7 @@ import {
 } from "@/lib/format";
 import type { FicheComplete } from "@/lib/types";
 
+import { Decisions } from "./decisions";
 import { Reponses } from "./reponses";
 
 function Tampon({ fiche }: { fiche: FicheComplete }) {
@@ -40,10 +41,16 @@ export function DetailFiche({
   enqueteId,
   fiche,
   fuseau,
+  ici,
+  suivante,
 }: {
   enqueteId: string;
   fiche: FicheComplete;
   fuseau: string;
+  /** L'adresse qui montre cette fiche, gardée si la décision est refusée. */
+  ici: string;
+  /** Où aller après une décision ; sans elle, on reste sur la fiche. */
+  suivante?: string;
 }) {
   const jour = jourDeLaFiche(fiche, fuseau);
   const duree =
@@ -146,6 +153,16 @@ export function DetailFiche({
           </ol>
         )}
       </section>
+
+      <Decisions
+        key={fiche.id}
+        enqueteId={Number(enqueteId)}
+        ficheId={fiche.id}
+        version={fiche.version}
+        actions={fiche.actions}
+        ici={ici}
+        suivante={suivante}
+      />
     </div>
   );
 }
