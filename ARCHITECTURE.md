@@ -116,7 +116,8 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `affectations` | enquete_id, zone_id, membre_id, date_debut, date_fin, est_active |
 | `quotas` | enquete_id, description, definition (JSONB), est_actif, createur_id (vers membres) |
 | `objectifs_quota` | enquete_id, quota_id, membre_id, cible |
-| `messages` | enquete_id, expediteur, cible (tous, un niveau ou un membre), titre, contenu |
+| `messages` | enquete_id, expediteur_id (vers membres), cible (tous, niveau ou membre), cible_id, cible_nom, titre, contenu, envoye_le |
+| `messages_destinataires` | message_id, membre_id, enquete_id |
 | `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, illisibles, fiches_illisibles, erreur, suppressions_acceptees, suppressions_refusees |
 
 ### Contraintes
@@ -131,7 +132,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 - `regles` : (enquete_id, type) unique. `controles` : (soumission_id, type_regle) unique.
 - `affectations` : la zone et le membre appartiennent à la même enquête.
 - `objectifs_quota` : (quota_id, membre_id) unique ; le quota et le membre appartiennent à la même enquête.
-- Les tables `ancien_variables`, `ancien_modalites`, `ancien_zones`, `ancien_affectations`, `ancien_quotas` et `ancien_user_quotas` servent à l'ancienne application jusqu'à l'étape 7.
+- Les tables `ancien_variables`, `ancien_modalites`, `ancien_zones`, `ancien_affectations`, `ancien_quotas`, `ancien_user_quotas` et `ancien_messages` servent à l'ancienne application jusqu'à l'étape 7.
 - Les dates avec heure sont stockées avec fuseau (`timestamptz`). Les règles de jour et d'heure utilisent le fuseau de l'enquête.
 
 ### Principes
@@ -297,6 +298,13 @@ Seules les soumissions complètes et non supprimées ont une validité.
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
 - `GET /{enquete_id}/valeurs-recues/agent` (`gerer_membres`) : les codes libres, ceux du membre connecté et ceux des personnes placées sous lui, membres retirés compris ; tous pour le niveau 1. Pour chacun : le nombre de fiches et `libre`. Un code détenu par quelqu'un d'autre n'apparaît pas. Un code gardé par un membre retiré n'est pas libre.
 - `GET /{enquete_id}/valeurs-recues/statut` (`gerer_regles`) : toute l'enquête, valeurs et nombres seulement.
+
+### Messages
+- `POST /{enquete_id}/messages` demande `envoyer_messages`. Cible : `tous` (les personnes placées sous soi), `niveau` (celles de ce niveau placées sous soi, le niveau devant être plus bas) ou `membre` (une personne placée sous soi). Le niveau 1 peut écrire à tout le monde. On ne s'écrit pas à soi-même.
+- Les destinataires sont les membres actifs au moment de l'envoi, figés : une personne arrivée ou déplacée ensuite ne voit pas les anciens messages. S'il n'y en a aucun, l'envoi est refusé. Rien ne s'envoie dans une enquête terminée.
+- `GET /{enquete_id}/messages` : les messages reçus et envoyés, les plus récents d'abord, paginés, avec expéditeur, cible (et son nom à l'envoi) et date. Pas de réponse ni de suppression.
+- Texte brut : titre de 200 caractères au maximum, contenu de 2 000. L'interface doit l'afficher sans l'interpréter.
+- Un membre retiré n'a plus accès à ses messages ; s'il revient, il les retrouve.
 
 ## 10. Étapes
 
