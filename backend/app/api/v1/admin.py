@@ -6,6 +6,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.core.secret_source import chiffrer
 from app.core.security import get_password_hash
@@ -14,7 +15,7 @@ from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
-    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut,
+    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut,
 )
 from app.services import enquetes as regles
 
@@ -175,3 +176,16 @@ def regler_source(enquete_id: int, donnees: SourceIn, db: Session = Depends(get_
         enquete.secret_source = chiffrer(donnees.secret) if donnees.secret else None
     db.commit()
     return _source(enquete)
+
+
+@router.post("/enquetes/{enquete_id}/source/tester", response_model=TestSourceOut)
+def tester_source(enquete_id: int, db: Session = Depends(get_db)):
+    enquete = db.query(Enquete).filter(Enquete.id == enquete_id).first()
+    if not enquete:
+        raise HTTPException(status_code=404, detail="Enquête introuvable")
+    try:
+        if creer_connecteur(enquete).tester_connexion():
+            return TestSourceOut(ok=True)
+        return TestSourceOut(ok=False, message="La source ne répond pas.")
+    except Exception as erreur:
+        return TestSourceOut(ok=False, message=message_sans_source(enquete, erreur))

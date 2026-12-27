@@ -148,3 +148,8 @@ class SourceOut(BaseModel):
     type_source: TypeSource
     config: Optional[dict[str, Any]]
     secret_defini: bool
+
+
+class TestSourceOut(BaseModel):
+    ok: bool
+    message: Optional[str] = None
