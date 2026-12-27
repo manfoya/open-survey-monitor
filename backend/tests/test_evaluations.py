@@ -333,3 +333,40 @@ def test_version_is_required(base):
     )
 
     assert reponse.status_code == 422
+
+
+def changer_les_reponses(db, base, position, fiche, **champs):
+    base["source"].lignes[position] = ligne(fiche, q1="autre", **champs)
+    synchroniser(db, base["enquete"])
+
+
+@pytest.mark.parametrize("decision", ["validee", "rejetee"])
+def test_anyone_with_the_right_decides_again_once_validated_answers_changed(db, base, decision):
+    decider(base, "chef", "courte", "validee", "trajet connu")
+    assert decider(base, "sous_chef", "courte", decision, "non").status_code == 403
+
+    changer_les_reponses(db, base, 1, "courte", heure_fin="931")
+
+    assert decider(base, "sous_chef", "courte", decision).status_code == 400  # motif
+    droits(db, base, "sous_chef", [])
+    assert decider(base, "sous_chef", "courte", decision, "revu").status_code == 403
+    droits(db, base, "sous_chef", TOUT)
+    assert decider(base, "sous_chef", "courte", decision, "revu").status_code == 201
+
+
+def test_validation_protects_again_when_the_answers_come_back(db, base):
+    decider(base, "chef", "courte", "validee", "trajet connu")
+    origine = list(base["source"].lignes)
+    changer_les_reponses(db, base, 1, "courte", heure_fin="931")
+    base["source"].lignes = origine
+    synchroniser(db, base["enquete"])
+
+    assert decider(base, "sous_chef", "courte", "rejetee", "non").status_code == 403
+
+
+def test_rejection_keeps_its_protection_when_the_answers_change(db, base):
+    decider(base, "chef", "bonne", "rejetee", "fiche inventée")
+    changer_les_reponses(db, base, 0, "bonne")
+
+    assert decider(base, "sous_chef", "bonne", "validee", "non").status_code == 403
+    assert decider(base, "principale", "bonne", "validee", "revu").status_code == 201

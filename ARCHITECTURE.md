@@ -234,9 +234,9 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Seulement pour les membres placés sous soi, jamais pour ses propres soumissions. Une soumission sans membre : le niveau 1 seulement.
 - L'API renvoie avec chaque soumission une `version`, qui résume ses réponses et les résultats de ses contrôles. La demande de décision la renvoie ; si elle a changé, la décision est refusée (409).
 - Un motif est obligatoire pour rejeter, pour valider une soumission `invalide` et pour remplacer une décision.
-- Une décision ne peut être remplacée que par son auteur ou par un membre placé au-dessus de lui, avec le droit nécessaire. Rétablir une soumission rejetée dont les contrôles sont bons demande `evaluer_soumissions` ou `rejeter_valides`.
+- Une décision ne peut être remplacée que par son auteur ou par un membre placé au-dessus de lui, avec le droit nécessaire. Exception : une validation dont les réponses ont changé depuis ne bloque plus personne ; toute personne ayant le droit peut décider à nouveau. Les rejets ne font pas exception. Rétablir une soumission rejetée dont les contrôles sont bons demande `evaluer_soumissions` ou `rejeter_valides`.
 - On garde qui a décidé, quand et pourquoi. L'historique n'est jamais effacé. Seule la dernière décision compte.
-- **Validation** : elle s'applique tant que les réponses sont les mêmes qu'au moment de la décision et que chaque problème actuel (règle et résultat) faisait partie de ceux acceptés. Elle n'est jamais perdue : si la cause disparaît, elle s'applique à nouveau.
+- **Validation** : elle s'applique tant que les réponses sont les mêmes qu'au moment de la décision et que chaque problème actuel (règle et résultat) faisait partie de ceux acceptés. Elle n'est pas perdue : si la cause disparaît, elle s'applique à nouveau, tant qu'aucune décision ne l'a remplacée.
 - **Rejet** : définitif pour la machine. Ni une synchro, ni un recalcul, ni un changement de règle ne rend la soumission valide. Les contrôles restent calculés pour information. Si les réponses ont changé depuis, un indicateur le signale.
 - Une soumission `a_evaluer` ne compte pas dans les quotas tant qu'elle n'est pas validée.
 - Le tableau de bord affiche le nombre de soumissions à évaluer, avec une liste pour les traiter.

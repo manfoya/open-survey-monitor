@@ -148,7 +148,12 @@ def decider(
     precedentes = decisions(db, soumission.id)
     precedente = precedentes[-1] if precedentes else None
 
-    if precedente and not (
+    # Une validation dont les réponses ont changé depuis ne protège plus son auteur.
+    perimee = bool(precedente) and (
+        precedente.decision == Decision.validee
+        and precedente.reponses_empreinte != empreinte(soumission.reponses)
+    )
+    if precedente and not perimee and not (
         moi.niveau.position == 1
         or precedente.membre_id == moi.id
         or precedente.membre_id in _places_sous(db, moi)
