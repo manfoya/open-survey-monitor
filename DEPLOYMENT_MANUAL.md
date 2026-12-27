@@ -79,6 +79,8 @@ sudo npm install -g pm2
 # Lancer le Backend
 cd /opt/open-survey-monitor/backend
 pm2 start "venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000" --name survey-backend
+# Processus de synchro (un seul exemplaire)
+pm2 start "venv/bin/python -m app.worker" --name survey-worker
 
 # Lancer le Frontend
 cd /opt/open-survey-monitor/frontend

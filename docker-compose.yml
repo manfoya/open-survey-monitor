@@ -40,6 +40,25 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     restart: unless-stopped
 
+  # Processus de synchro : un seul exemplaire
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: survey_worker_prod
+    # Les migrations sont lancées par le backend seul.
+    entrypoint: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-survey_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini dans le fichier .env}@db:5432/${POSTGRES_DB:-open_survey_monitor}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY doit être définie dans le fichier .env}
+      SOURCE_SECRET_KEY: ${SOURCE_SECRET_KEY:?SOURCE_SECRET_KEY doit être définie dans le fichier .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
   # Frontend Next.js
   frontend:
     build:
