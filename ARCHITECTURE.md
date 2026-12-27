@@ -154,6 +154,8 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 
 ### Conversion
 - Une valeur illisible devient vide, sans être devinée. La réponse brute est conservée.
+- Le format d'une variable début ou fin peut être `unix` (secondes depuis 1970, UTC). Il n'est jamais deviné : le responsable le choisit.
+- Si aucune variable n'a la fonction date, la date d'entretien est le jour du début, dans le fuseau de l'enquête.
 - Dates sans format précisé : `AAAA-MM-JJ`, `AAAAMMJJ` ou date et heure ISO, avec ou sans fuseau. Sans fuseau, c'est celui de l'enquête.
 - Heures : `1430` donne 14:30, `930` donne 09:30. Une heure seule sans date d'entretien reste vide. Une fin antérieure au début n'est pas corrigée.
 - GPS : 0,0 compte comme absent.

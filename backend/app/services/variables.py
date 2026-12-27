@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.connecteurs import VariableSource
 from app.models.donnees import Fonction, ModaliteEnquete, VariableEnquete
 from app.models.enquetes import Enquete
-from app.services.conversion import sans_caracteres_nuls
+from app.services.conversion import FORMAT_UNIX, sans_caracteres_nuls
 
 
 def lister_variables(db: Session, enquete_id: int) -> list:
@@ -106,6 +106,8 @@ def regler_variable(db: Session, variable: VariableEnquete, changements: dict):
 
 
 def _format_valide(format_date: str, fonction: str) -> bool:
+    if format_date == FORMAT_UNIX:
+        return fonction != Fonction.date.value
     exemple = datetime(2026, 12, 31, 23, 59, 58, tzinfo=timezone.utc)
     try:
         lu = datetime.strptime(exemple.strftime(format_date), format_date)
