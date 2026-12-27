@@ -38,6 +38,8 @@ class Champ:
     modalites: list = field(default_factory=list)
     # Case à cocher : longueur d'un code dans la réponse collée.
     longueur_code: int = 0
+    # Nombre entier à compléter de zéros (zeroFill) : sa longueur.
+    largeur: int = 0
     repetee: bool = False
 
 
@@ -99,9 +101,10 @@ def lire_dictionnaire(texte: str) -> Dictionnaire:
         if not NOM_CSPRO.fullmatch(nom) or not contenu["levels"]:
             raise ValueError
         liees = _valeurs_liees(contenu["levels"])
+        zeros = bool(contenu.get("defaults", {}).get("zeroFill", False))
         racine = None
         for profondeur, niveau in reversed(list(enumerate(contenu["levels"]))):
-            racine = _niveau(niveau, liees, profondeur > 0, racine)
+            racine = _niveau(niveau, liees, zeros, profondeur > 0, racine)
         return Dictionnaire(nom, racine)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError):
         raise ErreurSource(
@@ -126,17 +129,17 @@ def _valeurs_liees(niveaux: list) -> dict:
     return liees
 
 
-def _niveau(niveau: dict, liees: dict, repete: bool, sous_niveau) -> Niveau:
-    identifiants = _champs(niveau["ids"]["items"], liees, repete)
+def _niveau(niveau: dict, liees: dict, zeros: bool, repete: bool, sous_niveau) -> Niveau:
+    identifiants = _champs(niveau["ids"]["items"], liees, zeros, repete)
     enregistrements = []
     for enregistrement in niveau["records"]:
         maximum = int(enregistrement.get("occurrences", {}).get("maximum", 1))
-        champs = _champs(enregistrement["items"], liees, repete or maximum > 1)
+        champs = _champs(enregistrement["items"], liees, zeros, repete or maximum > 1)
         enregistrements.append(Enregistrement(enregistrement["name"], maximum, champs))
     return Niveau(niveau["name"], identifiants, enregistrements, sous_niveau)
 
 
-def _champs(items: list, liees: dict, repete: bool) -> list:
+def _champs(items: list, liees: dict, zeros: bool, repete: bool) -> list:
     champs, occurrences_parent = [], 1
     for item in items:
         occurrences = int(item.get("occurrences", {}).get("maximum", 1))
@@ -144,13 +147,13 @@ def _champs(items: list, liees: dict, repete: bool) -> list:
             occurrences = max(occurrences, occurrences_parent)
         else:
             occurrences_parent = occurrences
-        champ = _champ(item, liees, occurrences)
+        champ = _champ(item, liees, zeros, occurrences)
         champ.repetee = repete or occurrences > 1
         champs.append(champ)
     return champs
 
 
-def _champ(item: dict, liees: dict, occurrences: int) -> Champ:
+def _champ(item: dict, liees: dict, zeros: bool, occurrences: int) -> Champ:
     nom, nature = item["name"], item["contentType"]
     libelle = _libelle(item, nom)
     if nature in TYPES_BINAIRES:
@@ -158,6 +161,9 @@ def _champ(item: dict, liees: dict, occurrences: int) -> Champ:
     if nature not in ("numeric", "alpha"):
         raise ValueError
     champ = Champ(nom, libelle, nature, occurrences, "nombre" if nature == "numeric" else "texte")
+    # Un nombre à virgule garde sa valeur : ses zéros de tête ne veulent rien dire.
+    if nature == "numeric" and item.get("zeroFill", zeros) and not item.get("decimals"):
+        champ.largeur = int(item["length"])
 
     listes = item.get("valueSets", [])
     if not listes:
@@ -174,7 +180,7 @@ def _champ(item: dict, liees: dict, occurrences: int) -> Champ:
             if "range" in paire:
                 intervalles = intervalles or not speciale
             elif paire.get("value", "").strip():
-                codes.append(_code(paire["value"], nature))
+                codes.append(_completer(_code(paire["value"], nature), champ.largeur))
         ordinaires = ordinaires or bool(codes and not speciale)
         # Une valeur spéciale sans code propre est écrite par son nom dans les fiches.
         if speciale and not codes and speciale.upper() != "NOTAPPL":
@@ -218,6 +224,11 @@ def _code(valeur: str, nature: str) -> str:
         return valeur.rstrip()
     nombre = float(valeur)
     return str(int(nombre)) if nombre.is_integer() else str(nombre)
+
+
+def _completer(code: str, largeur: int) -> str:
+    """Zéros de tête d'un nombre entier, comme dans les données CSPro : « 007 »."""
+    return code.zfill(largeur) if largeur and code.lstrip("-").isdigit() else code
 
 
 def _libelle(objet: dict, defaut: str) -> str:
@@ -330,6 +341,8 @@ def _reponse(champ: Champ, recue):
         if isinstance(code, (int, float)) and not isinstance(code, bool):
             if isinstance(code, float) and not math.isfinite(code):
                 raise _Invalide(f"{champ.nom} : nombre illisible")
+            if champ.largeur and code == int(code):
+                return _completer(str(int(code)), champ.largeur)
             return code
         if isinstance(code, str) and code.upper() == "NOTAPPL":
             return None

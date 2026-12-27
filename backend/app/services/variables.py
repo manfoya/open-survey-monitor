@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.connecteurs import VariableSource
 from app.models.donnees import Fonction, ModaliteEnquete, TypeVariable, VariableEnquete
 from app.models.enquetes import Enquete
-from app.services.conversion import FORMAT_UNIX, sans_caracteres_nuls
+from app.services.conversion import FORMAT_UNIX, FORMATS_COMPACTS, sans_caracteres_nuls
 
 
 def lister_variables(db: Session, enquete_id: int) -> list:
@@ -118,6 +118,8 @@ def _format_valide(format_date: str, genre: str) -> bool:
     """genre : une fonction (date, debut, fin) ou un type (date, heure)."""
     if format_date == FORMAT_UNIX:
         return genre in (Fonction.debut.value, Fonction.fin.value)
+    if format_date in FORMATS_COMPACTS:
+        return genre in (Fonction.debut.value, Fonction.fin.value, TypeVariable.heure.value)
     exemple = datetime(2026, 12, 31, 23, 59, 58, tzinfo=timezone.utc)
     try:
         lu = datetime.strptime(exemple.strftime(format_date), format_date)

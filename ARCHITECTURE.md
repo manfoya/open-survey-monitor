@@ -163,6 +163,7 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 ### Conversion
 - Une valeur illisible devient vide, sans être devinée. La réponse brute est conservée.
 - Le format d'une variable début ou fin peut être `unix` (secondes depuis 1970, UTC). Il n'est jamais deviné : le responsable le choisit.
+- Le format d'une heure (début, fin ou variable de type `heure`) peut être `HHMM` ou `HHMMSS` : des chiffres auxquels on rend leurs zéros de tête (`30` donne 00:30 en `HHMM`).
 - Si aucune variable n'a la fonction date, la date d'entretien est le jour du début, dans le fuseau de l'enquête.
 - Dates sans format précisé : `AAAA-MM-JJ`, `AAAAMMJJ` ou date et heure ISO, avec ou sans fuseau. Sans fuseau, c'est celui de l'enquête.
 - Heures : `1430` donne 14:30, `930` donne 09:30. Une heure seule sans date d'entretien reste vide. Une fin antérieure au début n'est pas corrigée.
@@ -179,6 +180,7 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 - L'identifiant d'une soumission est l'`uuid` de la fiche. Une fiche supprimée n'est pas lue. Une fiche avec `partialSave` est partielle.
 - Dictionnaire de CSPro 8 seulement (JSON). Un dictionnaire plus ancien est refusé : il faut le republier avec CSPro 8.
 - Types : `nombre`, `texte`, `liste` (liste de valeurs sans intervalle) et `choix_multiple` (case à cocher, déclarée dans le dictionnaire ou par la règle par défaut de CSPro). Les dates et heures restent des nombres ou des textes : le responsable choisit leur format.
+- Un nombre entier dont le dictionnaire dit `zeroFill` est rendu en texte, complété à sa longueur (`007`, `0030`), comme ses modalités. Un code agent, ou une valeur de statut, se saisit donc avec ses zéros. Les quotas le comparent toujours comme un nombre. Un nombre à virgule n'est pas complété.
 - Est répétée toute variable d'un enregistrement ou d'un item à plusieurs occurrences, ou d'un niveau 2 ou 3. Sa réponse est une liste, avec un vide pour chaque occurrence sans réponse.
 - Les photos, sons, documents et tracés ne sont ni des variables ni des réponses.
 - Une fiche qui n'a pas la forme prévue par le dictionnaire est signalée illisible (section 7), avec la variable en cause. Une variable retirée du dictionnaire est ignorée.

@@ -66,6 +66,17 @@ def lire_heure(texte: str) -> Optional[time]:
 FORMAT_UNIX = "unix"
 SECONDES = re.compile(r"\d+(\.\d+)?")
 
+# Choisis par le responsable pour une heure en chiffres qui a perdu ses zéros de tête.
+FORMATS_COMPACTS = {"HHMM": 4, "HHMMSS": 6}
+CHIFFRES = re.compile(r"\d+")
+
+
+def lire_heure_compacte(texte: str, format_date: str) -> Optional[time]:
+    largeur = FORMATS_COMPACTS[format_date]
+    if not CHIFFRES.fullmatch(texte) or len(texte) > largeur:
+        return None
+    return lire_heure(texte.zfill(largeur))
+
 
 def _lire_unix(texte: str, fuseau: ZoneInfo) -> Optional[datetime]:
     if not SECONDES.fullmatch(texte):
@@ -106,6 +117,9 @@ def lire_moment(
     """Début ou fin. Une heure seule prend le jour de l'entretien, s'il est connu."""
     if format_date == FORMAT_UNIX:
         return _lire_unix(texte, fuseau)
+    if format_date in FORMATS_COMPACTS:
+        heure = lire_heure_compacte(texte, format_date)
+        return datetime.combine(jour, heure, fuseau) if heure and jour else None
     if format_date:
         try:
             moment = datetime.strptime(texte, format_date)

@@ -69,7 +69,7 @@ def test_fictitious_household(menages):
     lue = lire_fiche(menages, fiche(7, partielle=True, HH_TENURE="MISSING", HH_GPS_LONGITUDE=None))
 
     assert lue.partielle
-    assert lue.reponses["HH_AGE"] == [30, None]
+    assert lue.reponses["HH_AGE"] == ["030", None]
     assert lue.reponses["HH_NAME"] == ["Awa Fictive", "Koffi Fictif"]
     assert lue.reponses["HH_TENURE"] == "MISSING"
     assert "HH_GPS_LONGITUDE" not in lue.reponses
@@ -177,6 +177,39 @@ def test_numeric_value_sets():
     # Avec un intervalle, pas de modalités : un quota refuserait les âges.
     assert (variables["AGE"].type, variables["AGE"].modalites) == ("nombre", [])
     assert variables["B"].modalites == [("1", "Oui"), ("REFUSED", "Refus")]
+
+
+@pytest.mark.parametrize("champs, recu, attendu", [
+    ({"length": 3, "zeroFill": True}, 7, "007"),
+    ({"length": 4, "zeroFill": True}, 30, "0030"),
+    ({"length": 4, "zeroFill": True}, 30.0, "0030"),
+    ({"length": 4, "zeroFill": True}, 0, "0000"),
+    ({"length": 3, "zeroFill": True}, -7, "-07"),
+    ({"length": 2, "zeroFill": True}, 12345, "12345"),
+    ({"length": 4, "zeroFill": True}, "REFUSED", "REFUSED"),
+    ({"length": 4, "zeroFill": False}, 30, 30),
+    ({"length": 4}, 30, 30),
+    ({"length": 8, "zeroFill": True, "decimals": 2}, 6.5, 6.5),
+    ({"length": 3, "zeroFill": True}, 1.5, 1.5),
+])
+def test_zero_filled_numbers(champs, recu, attendu):
+    texte = un_niveau(item("Q", **champs))
+
+    reponse = lire(texte, une_fiche(Q=recu)).reponses["Q"]
+
+    assert reponse == attendu and type(reponse) is type(attendu)
+
+
+def test_zero_fill_by_default_and_in_the_codes():
+    contenu = json.loads(un_niveau(item("Q", length=2, valueSets=valeurs("1", "2"))))
+    contenu["defaults"] = {"zeroFill": True}
+    texte = json.dumps(contenu)
+
+    variable = lire_dictionnaire(texte).variables()[-1]
+
+    # Les modalités s'écrivent comme les réponses.
+    assert [code for code, _ in variable.modalites] == ["01", "02"]
+    assert lire(texte, une_fiche(Q=1)).reponses["Q"] == "01"
 
 
 @pytest.mark.parametrize("texte, message", [
