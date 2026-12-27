@@ -140,13 +140,13 @@ def zones_du_jour(zonage: Zonage, soumission: Soumission, fuseau: ZoneInfo) -> l
     return sorted(zonage.zones(soumission.membre_id, jour), key=lambda z: z.id)
 
 
-def _paginer(requete, page: int, taille: int):
+def _paginer(requete, page: int, taille: int, recentes: bool = False):
     total = requete.count()
     elements = (
         requete.options(
             selectinload(Soumission.controles), selectinload(Soumission.evaluations)
         )
-        .order_by(Soumission.id).offset((page - 1) * taille).limit(taille).all()
+        .order_by(Soumission.id.desc() if recentes else Soumission.id).offset((page - 1) * taille).limit(taille).all()
     )
     return total, elements
 
@@ -154,15 +154,18 @@ def _paginer(requete, page: int, taille: int):
 def lister(
     db: Session, moi: Membre, page: int, taille: int,
     statut=None, validite=None, inclure_supprimees=False, filtres: Filtres = None,
+    etat: EtatFiche = None, recentes: bool = False,
 ):
     requete = filtrees(db, moi, filtres)
     if statut:
         requete = requete.filter(Soumission.statut == statut)
     if validite:
         requete = requete.filter(Soumission.validite == validite)
+    if etat:
+        requete = requete.filter(condition_etat(etat))
     if not inclure_supprimees:
         requete = requete.filter(Soumission.supprimee_le.is_(None))
-    return _paginer(requete, page, taille)
+    return _paginer(requete, page, taille, recentes)
 
 
 def a_evaluer(db: Session, moi: Membre, page: int, taille: int, filtres: Filtres = None):

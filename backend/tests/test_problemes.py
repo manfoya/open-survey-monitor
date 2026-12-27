@@ -112,3 +112,38 @@ def test_sheets_without_member_can_be_listed_alone(db, base):
 
     assert noms("principale") == {"inconnue"}
     assert noms("chef") == set()
+
+
+def test_the_list_filters_by_state_and_can_start_with_the_latest(db, base):
+    soumission(db, base["objet"], "partielle", base["agent"], statut="partiel")
+
+    def lire_liste(**parametres):
+        reponse = client.get(
+            url(base["objet"], "/soumissions"), headers=entetes(base["chef"].user),
+            params=parametres,
+        )
+        return [e["id_source"] for e in reponse.json()["elements"]]
+
+    assert lire_liste(etat="partiel") == ["partielle"]
+    assert lire_liste(recentes=True)[0] == "partielle"
+    assert lire_liste()[0] == "courte"
+
+
+def test_the_agents_of_the_filter_follow_the_hierarchy_and_keep_the_removed(db, base):
+    objet = base["objet"]
+    autre = membre(db, objet, "autre", 2, base["principale"])
+    ancien = membre(db, objet, "ancien", 3, base["chef"])
+    parti = membre(db, objet, "parti", 3, base["chef"])
+    soumission(db, objet, "ancienne", ancien)
+    ancien.retire_le = parti.retire_le = DEBUT
+    db.commit()
+
+    def agents(qui):
+        reponse = client.get(url(objet, "/soumissions/agents"), headers=entetes(qui.user))
+        return {a["agent"]: (a["retire"], a["a_une_equipe"]) for a in reponse.json()}
+
+    assert agents(base["chef"]) == {
+        "chef": (False, True), "agent": (False, False), "ancien": (True, False)
+    }
+    assert "autre" in agents(base["principale"])
+    assert set(agents(autre)) == {"autre"}

@@ -3,7 +3,7 @@
 
 import shutil
 from datetime import date
-from typing import Optional
+from typing import List, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -15,7 +15,7 @@ from app.models.controles import TypeRegle
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
 from app.schemas.soumissions import (
-    AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, Points, SoumissionBase,
+    AgentFiltrable, AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, Points, SoumissionBase,
     SoumissionDetail, SoumissionOut, ZoneDuJour, ExportOut, PageExports,
 )
 from app.services import evaluations, export, fiches, problemes, tableaux
@@ -121,14 +121,21 @@ def lister_soumissions(
     statut: Optional[StatutSoumission] = None,
     validite: Optional[Validite] = None,
     inclure_supprimees: bool = False,
+    etat: Optional[EtatFiche] = None,
+    recentes: bool = False,
     choix: Filtres = Depends(filtres),
     membre: Membre = Depends(get_membre),
     db: Session = Depends(get_db),
 ):
     resultat = evaluations.lister(
-        db, membre, page, taille, statut, validite, inclure_supprimees, choix
+        db, membre, page, taille, statut, validite, inclure_supprimees, choix, etat, recentes
     )
     return _page(db, membre, page, taille, resultat)
+
+
+@router.get("/{enquete_id}/soumissions/agents", response_model=List[AgentFiltrable])
+def lister_agents(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
+    return tableaux.agents(db, membre)
 
 
 @router.get("/{enquete_id}/soumissions/a-evaluer", response_model=PageSoumissions)

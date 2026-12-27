@@ -109,3 +109,46 @@ export type AgentsParJour = Bilan & {
   sans_membre: Bilan | null;
   sans_date: Comptes;
 };
+
+export type Reponse = {
+  nom: string;
+  libelle: string;
+  type: string;
+  repetee: boolean;
+  disparue: boolean;
+  valeur: unknown;
+  modalite: unknown;
+};
+
+export type Decision = {
+  id: number;
+  username: string;
+  decision: "validee" | "rejetee";
+  decide_le: string;
+  /** Nuls sans le droit de voir le détail des contrôles. */
+  motif: string | null;
+  libelles: string[] | null;
+};
+
+export type FicheComplete = Fiche & {
+  position: { texte: string; sur_la_carte: boolean } | null;
+  decisions: Decision[];
+  importantes: Reponse[];
+  fiche: Reponse[];
+};
+
+export type AgentFiltrable = {
+  membre_id: number;
+  agent: string;
+  retire: boolean;
+  a_une_equipe: boolean;
+};
+
+export type Nombres = {
+  valides: number;
+  invalides: number;
+  a_evaluer: number;
+  partielles: number;
+  refus: number;
+  statuts_vides: number;
+};

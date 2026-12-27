@@ -159,6 +159,14 @@ class AgentsParJour(Bilan):
     sans_date: Comptes
 
 
+class AgentFiltrable(BaseModel):
+    membre_id: int
+    agent: str
+    retire: bool
+    # Des personnes sont placées sous lui : « avec son équipe » a un sens.
+    a_une_equipe: bool
+
+
 class FicheSurCarte(BaseModel):
     id: int
     etat: str

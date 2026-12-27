@@ -102,6 +102,33 @@ def agents_par_jour(db: Session, moi: Membre, du: date, au: date) -> dict:
     }
 
 
+def agents(db: Session, moi: Membre) -> list:
+    """
+    Pour le filtre par agent : les membres visibles actifs, et ceux retirés qui ont des
+    fiches.
+    """
+    tous = db.query(Membre).filter(Membre.enquete_id == moi.enquete_id).all()
+    visibles = (
+        {m.id for m in tous} if moi.niveau.position == 1
+        else descendants(tous, moi.id) | {moi.id}
+    )
+    avec_fiches = {
+        ligne.membre_id
+        for ligne in filtrees(db, moi).filter(Soumission.supprimee_le.is_(None))
+        .with_entities(Soumission.membre_id).distinct()
+    }
+    noms = noms_des_membres(db, visibles)
+    liste = [
+        {
+            "membre_id": m.id, "agent": noms[m.id], "retire": m.retire_le is not None,
+            "a_une_equipe": bool(descendants(tous, m.id)),
+        }
+        for m in tous
+        if m.id in visibles and (m.retire_le is None or m.id in avec_fiches)
+    ]
+    return sorted(liste, key=lambda a: a["agent"])
+
+
 def points(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche = None) -> dict:
     """
     Les fiches non supprimées à placer sur la carte, et à part celles sans position.

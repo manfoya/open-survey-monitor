@@ -312,6 +312,9 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Filtres de la liste, des fiches à évaluer et des nombres par état : `membre_id` (la personne seule, ou avec celles placées sous elle si `avec_equipe`), `du` et `au` (bornes comprises, sur le jour d'entretien sinon le jour du début, dans le fuseau de l'enquête ; une fiche sans jour est alors exclue). Un membre qu'on ne peut pas voir donne 404. `sans_membre` ne garde que les fiches sans membre (le niveau 1 seul en voit).
 - Chaque fiche porte `agent` (l'identifiant du compte, vide sans membre) et `zones` : celles qui s'appliquent à l'agent ce jour-là, comme pour le contrôle GPS (les siennes, sinon celles de son chef le plus proche qui en a). Vide sans membre ou sans jour.
 - Les listes ne renvoient pas `reponses` : seul le détail les donne.
+- La liste filtre aussi par `etat` (comme la carte) et commence par les plus récentes avec `recentes`.
+- `GET /{enquete_id}/soumissions/agents` donne les personnes du filtre par agent : les membres visibles actifs, et ceux retirés qui ont des fiches.
+- Page Fiches : les filtres sont dans l'adresse de la page. Le détail montre les problèmes, les réponses importantes, toutes les réponses à la demande avec une recherche, et l'historique des décisions.
 
 ### Problèmes en français
 - Avec `voir_details_controles`, chaque fiche porte `problemes` : un titre et une précision en français simple (« Durée trop courte », « 6 minutes, minimum 15. »), composés par le serveur. **Le nom technique d'une règle n'est jamais affiché**, ni dans l'interface ni dans l'export. Sans ce droit, `problemes` est vide.
