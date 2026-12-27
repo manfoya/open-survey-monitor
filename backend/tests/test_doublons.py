@@ -7,6 +7,7 @@ from app.main import app
 from app.services.controles import recalculer
 from app.services.enquetes import verrouiller_enquete
 from app.models.controles import Regle
+from app.models.donnees import Soumission
 from tests import fabriques
 from tests.fabriques import entetes, url
 
@@ -41,6 +42,13 @@ def activer(db, base):
     db.commit()
 
 
+def regler(base, **parametres):
+    return client.put(
+        url(base["enquete"], "/regles/doublon"), headers=entetes(base["principale"].user),
+        json={"active": True, "parametres": parametres},
+    )
+
+
 def lire(base, qui):
     detail = client.get(url(base["enquete"], f"/soumissions/{base['copie']}"),
                         headers=entetes(base[qui].user)).json()
@@ -69,3 +77,31 @@ def test_without_the_right_nothing_of_the_reason_is_shown(db, base):
     fiche = lire(base, "voisin")
 
     assert (fiche["validite"], fiche["controles"]) == ("a_evaluer", None)
+
+
+def test_chosen_variables_are_left_out_of_the_comparison(db, base):
+    objet = base["enquete"]
+    for nom in ["q1", "uuid"]:
+        fabriques.variable(db, objet, nom)
+    autre = fabriques.soumission(db, objet, "autre_uuid", statut="complet",
+                                 reponses={"q1": "oui", "uuid": "b"})
+    differente = fabriques.soumission(db, objet, "differente", statut="complet",
+                                      reponses={"q1": "non", "uuid": "c"})
+
+    def validite(identifiant):
+        db.expire_all()
+        return db.get(Soumission, identifiant).validite.value
+
+    assert regler(base).status_code == 200
+    assert validite(autre.id) == "valide"
+
+    assert regler(base, variables_ignorees=["uuid"]).status_code == 200
+    assert validite(autre.id) == "a_evaluer"
+    assert validite(differente.id) == "valide"
+
+
+def test_unknown_ignored_variable_is_refused(base):
+    reponse = regler(base, variables_ignorees=["inconnue"])
+
+    assert reponse.status_code == 422
+    assert "inconnue" in reponse.json()["detail"]
