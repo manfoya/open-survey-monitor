@@ -1,7 +1,8 @@
 # backend/app/schemas/users.py
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional, List
+from app.core.security import verifier_mot_de_passe
 from app.models.users import RoleEnum
 from app.schemas.maps import AffectationOut
 
@@ -21,6 +22,8 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str
     chef_id: Optional[int] = None
+
+    _password = field_validator("password")(verifier_mot_de_passe)
 
 # 3. Schéma pour le LOGIN
 # Ce qu'on envoie pour se connecter
@@ -58,3 +61,8 @@ class UserUpdate(BaseModel):
     username: Optional[str] = None # Pour mettre le vrai nom (ex: "Kouadio")
     password: Optional[str] = None # Pour définir le mot de passe personnel
     chef_id: Optional[int] = None  # pour permettre de changer de chef après
+
+    @field_validator("password")
+    def _password(cls, valeur):
+        # Vide : le mot de passe n'est pas modifié.
+        return verifier_mot_de_passe(valeur) if valeur else valeur

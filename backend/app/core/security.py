@@ -32,6 +32,18 @@ if len(SECRET_KEY) < 32:
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "720"))
 
+MOT_DE_PASSE_MIN = 8
+# bcrypt ignore tout ce qui dépasse 72 octets.
+MOT_DE_PASSE_MAX_OCTETS = 72
+
+def verifier_mot_de_passe(password: str) -> str:
+    """Règles d'un nouveau mot de passe. Le message ne le recopie jamais."""
+    if not password.strip() or len(password) < MOT_DE_PASSE_MIN:
+        raise ValueError(f"Le mot de passe doit contenir au moins {MOT_DE_PASSE_MIN} caractères.")
+    if len(password.encode("utf-8")) > MOT_DE_PASSE_MAX_OCTETS:
+        raise ValueError(f"Le mot de passe ne doit pas dépasser {MOT_DE_PASSE_MAX_OCTETS} octets.")
+    return password
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     Compare un mot de passe brut (saisi par l'utilisateur) avec le hash stocké.

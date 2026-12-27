@@ -13,7 +13,7 @@ from app.models.users import User
 from app.models.zones import Affectation, Zone
 from app.models.quotas import UserQuota, Quota
 from app.models.survey import SurveyData
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, verifier_mot_de_passe
 from app.models.settings import GlobalSettings
 
 def init_db(db: Session):
@@ -33,6 +33,10 @@ def init_db(db: Session):
             "Erreur : la base ne contient aucun compte admin. Définissez "
             "FIRST_USER_USERNAME et FIRST_USER_PASSWORD dans le fichier .env."
         )
+    try:
+        verifier_mot_de_passe(password)
+    except ValueError as erreur:
+        sys.exit(f"Erreur : FIRST_USER_PASSWORD est refusé. {erreur}")
     if db.query(User).filter(User.username == username).first():
         sys.exit(
             "Erreur : FIRST_USER_USERNAME est déjà pris par un compte non admin. "
