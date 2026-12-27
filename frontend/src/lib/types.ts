@@ -68,5 +68,44 @@ export type Synchro = {
   modifiees: number;
   supprimees: number;
   illisibles: number;
+  fiches_illisibles: { id_source: string; raison: string }[];
   erreur: string | null;
+};
+
+export type EtatFiche = "valide" | "invalide" | "a_evaluer" | "partiel" | "refus" | "statut_vide";
+
+export type Probleme = { titre: string; detail: string };
+
+/** Une fiche telle que les listes la donnent, sans ses réponses. */
+export type Fiche = {
+  id: number;
+  id_source: string;
+  membre_id: number | null;
+  agent: string | null;
+  code_agent: string | null;
+  statut: "complet" | "partiel" | "refus" | null;
+  validite: "valide" | "invalide" | "a_evaluer" | null;
+  reponses_changees_depuis_rejet: boolean;
+  debut: string | null;
+  fin: string | null;
+  date_entretien: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  supprimee_le: string | null;
+  zones: { id: number; nom: string }[];
+  /** Nul sans le droit de voir le détail des contrôles. */
+  problemes: Probleme[] | null;
+  version: string;
+};
+
+export type PageFiches = { total: number; page: number; taille: number; elements: Fiche[] };
+
+export type Comptes = { total: number; a_evaluer: number };
+
+export type Bilan = Comptes & { jours: (Comptes & { jour: string })[] };
+
+export type AgentsParJour = Bilan & {
+  membres: (Bilan & { membre_id: number; agent: string; retire: boolean })[];
+  sans_membre: Bilan | null;
+  sans_date: Comptes;
 };

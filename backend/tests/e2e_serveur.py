@@ -49,7 +49,7 @@ def remplir():
     import app.main  # noqa: F401
     from app.core.database import SessionLocal
     from app.models.enquetes import StatutEnquete
-    from tests import fabriques
+    from tests import e2e_terrain, fabriques
 
     with SessionLocal() as db:
         fabriques.admin(db)
@@ -81,6 +81,7 @@ def remplir():
         fabriques.membre(db, beta, "seconde", 2, chef_beta)
         # Sans responsable principal : personne ne peut encore y être ajouté.
         fabriques.enquete(db, nom="Enquête Gamma")
+        e2e_terrain.remplir(db)
 
 
 if __name__ == "__main__":

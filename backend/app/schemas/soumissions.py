@@ -40,6 +40,17 @@ class ZoneDuJour(BaseModel):
     nom: str
 
 
+class Probleme(BaseModel):
+    titre: str
+    detail: str
+
+
+class Position(BaseModel):
+    texte: str
+    # La fiche peut être montrée sur la carte.
+    sur_la_carte: bool
+
+
 class SoumissionOut(SoumissionBase):
     # Vide pour une fiche sans membre.
     agent: Optional[str]
@@ -47,6 +58,8 @@ class SoumissionOut(SoumissionBase):
     zones: list[ZoneDuJour]
     # Vide sans le droit voir_details_controles.
     controles: Optional[list[ControleOut]] = None
+    # Les mêmes, en français. Vide sans ce droit.
+    problemes: Optional[list[Probleme]] = None
     # À renvoyer avec une décision.
     version: str
 
@@ -60,6 +73,7 @@ class DecisionOut(BaseModel):
     # Vides sans le droit voir_details_controles.
     motif: Optional[str] = None
     problemes: Optional[list[list[str]]] = None
+    libelles: Optional[list[str]] = None
 
 
 class ReponseLisible(BaseModel):
@@ -77,6 +91,8 @@ class ReponseLisible(BaseModel):
 
 class SoumissionDetail(SoumissionOut):
     reponses: dict[str, Any]
+    # Distance à la zone du jour. Vide sans voir_details_controles.
+    position: Optional[Position] = None
     decisions: list[DecisionOut]
     # Les variables choisies, dans l'ordre choisi.
     importantes: list[ReponseLisible]

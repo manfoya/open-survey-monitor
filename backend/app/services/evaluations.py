@@ -82,6 +82,8 @@ class Filtres:
     avec_equipe: bool = False
     du: Optional[date] = None
     au: Optional[date] = None
+    # Les fiches sans membre : seul le niveau 1 en voit.
+    sans_membre: bool = False
 
 
 def jour_sql(moi: Membre):
@@ -111,6 +113,8 @@ def filtrees(db: Session, moi: Membre, filtres: Filtres = None):
         if filtres.avec_equipe:
             choisis |= descendants(tous, filtres.membre_id)
         requete = requete.filter(Soumission.membre_id.in_(choisis))
+    if filtres.sans_membre:
+        requete = requete.filter(Soumission.membre_id.is_(None))
     if filtres.du:
         requete = requete.filter(jour_sql(moi) >= filtres.du)
     if filtres.au:

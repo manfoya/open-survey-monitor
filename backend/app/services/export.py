@@ -16,7 +16,6 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models.controles import Resultat
 from app.models.donnees import ExportFiches, Soumission
 from app.models.enquetes import Droit, Membre
 from app.services.controles import Zonage
@@ -26,6 +25,7 @@ from app.services.evaluations import (
     zones_du_jour,
 )
 from app.services.fiches import entree
+from app.services.problemes import Descripteur
 from app.services.variables import variables_importantes
 
 LOT = 500
@@ -83,11 +83,15 @@ def _ligne(soumission, contexte: dict) -> list:
         duree = round((fin - debut).total_seconds() / 60, 1)
     jour = soumission.date_entretien or (debut.astimezone(fuseau).date() if debut else None)
     decision = soumission.evaluations[-1] if soumission.evaluations else None
-    problemes = "; ".join(
-        f"{c.type_regle} : {c.resultat.value}"
-        for c in soumission.controles if c.resultat != Resultat.reussi
-    )
     detail = contexte["detail"]
+    decrits = (
+        contexte["descripteur"].decrire(c, soumission, contexte["accessibles"])
+        for c in soumission.controles
+    )
+    problemes = "; ".join(
+        " : ".join(filter(None, (p["titre"], p["detail"].rstrip("."))))
+        for p in decrits if p
+    ) if detail else ""
 
     cellules = [
         str(soumission.id),
@@ -100,7 +104,7 @@ def _ligne(soumission, contexte: dict) -> list:
         moment(fin),
         en_texte(duree) or "",
         etat_de(soumission.statut, soumission.validite).value,
-        problemes if detail else "",
+        problemes,
         decision.decision.value if decision else "",
         noms.get(decision.membre_id, "") if decision else "",
         moment(decision.decide_le) if decision else "",
@@ -158,10 +162,16 @@ def exporter(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche = None)
         v for v in variables_importantes(db, moi.enquete_id) if not v.absente_de_la_source
     ]
     tous = db.query(Membre.id).filter(Membre.enquete_id == moi.enquete_id)
+    zonage = Zonage(db, moi.enquete_id)
     contexte = {
+        "descripteur": Descripteur(db, moi, zonage),
+        # Pour désigner la première d'un doublon : les fiches que je peux voir.
+        "accessibles": {
+            ligne.id for ligne in filtrees(db, moi).with_entities(Soumission.id)
+        },
         "fuseau": ZoneInfo(moi.enquete.fuseau_horaire),
         "noms": noms_des_membres(db, {ligne.id for ligne in tous}),
-        "zonage": Zonage(db, moi.enquete_id),
+        "zonage": zonage,
         "variables": variables,
         "detail": a_le_droit(moi, Droit.voir_details_controles),
     }
@@ -188,6 +198,7 @@ def tracer(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche, nombre: 
         "avec_equipe": filtres.avec_equipe if filtres.membre_id else None,
         "du": filtres.du and filtres.du.isoformat(),
         "au": filtres.au and filtres.au.isoformat(),
+        "sans_membre": filtres.sans_membre or None,
         "etat": etat and etat.value,
     }
     db.add(ExportFiches(

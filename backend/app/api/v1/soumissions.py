@@ -18,7 +18,7 @@ from app.schemas.soumissions import (
     AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, Points, SoumissionBase,
     SoumissionDetail, SoumissionOut, ZoneDuJour, ExportOut, PageExports,
 )
-from app.services import evaluations, export, fiches, tableaux
+from app.services import evaluations, export, fiches, problemes, tableaux
 from app.services.controles import Zonage
 from app.services.evaluations import EtatFiche, Filtres
 
@@ -33,8 +33,9 @@ def filtres(
     avec_equipe: bool = False,
     du: Optional[date] = None,
     au: Optional[date] = None,
+    sans_membre: bool = False,
 ) -> Filtres:
-    return Filtres(membre_id, avec_equipe, du, au)
+    return Filtres(membre_id, avec_equipe, du, au, sans_membre)
 
 
 def _sorties(db: Session, soumissions: list, membre: Membre) -> list:
@@ -62,6 +63,11 @@ def _sorties(db: Session, soumissions: list, membre: Membre) -> list:
     noms = evaluations.noms_des_membres(db, {s.membre_id for s in soumissions})
     zonage = Zonage(db, membre.enquete_id)
     fuseau = ZoneInfo(membre.enquete.fuseau_horaire)
+    descripteur = problemes.Descripteur(db, membre, zonage)
+
+    def decrire(s):
+        decrits = (descripteur.decrire(c, s, accessibles) for c in s.controles)
+        return [p for p in decrits if p]
 
     return [
         SoumissionOut(
@@ -72,6 +78,7 @@ def _sorties(db: Session, soumissions: list, membre: Membre) -> list:
                 for z in evaluations.zones_du_jour(zonage, s, fuseau)
             ],
             controles=[controle(c) for c in s.controles] if detail else None,
+            problemes=decrire(s) if detail else None,
             version=evaluations.version(s),
         )
         for s in soumissions
@@ -93,12 +100,14 @@ def _detail(db: Session, soumission: Soumission, membre: Membre) -> SoumissionDe
         reponses=soumission.reponses,
         importantes=importantes,
         fiche=fiche,
+        position=problemes.Descripteur(db, membre).position(soumission) if detail else None,
         decisions=[
             DecisionOut(
                 id=d.id, membre_id=d.membre_id, username=d.membre.user.username,
                 decision=d.decision, decide_le=d.decide_le,
                 motif=d.motif if detail else None,
                 problemes=d.problemes if detail else None,
+                libelles=problemes.libelles(d.problemes) if detail else None,
             )
             for d in evaluations.decisions(db, soumission.id)
         ],
