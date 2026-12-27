@@ -5,6 +5,7 @@ import time
 import pytest
 
 from app.models.donnees import EtatSynchro, OrigineSynchro, Synchro
+from app import worker
 from app.worker import prendre_verrou, traiter_une_demande
 from tests.conftest import BACKEND_DIR
 from tests.source_fictive import enquete_prete, soumissions, source, ligne  # noqa: F401
@@ -76,3 +77,23 @@ def test_second_process_stops_and_restart_fails_interrupted_sync(db, source):
         premier.terminate()
         premier.communicate(timeout=30)
     assert premier.returncode == 0
+
+
+def test_unexpected_error_does_not_leave_a_sync_running(db, source, monkeypatch):
+    objet = enquete_prete(db)[0]
+    synchro = demande(db, objet)
+
+    def panne(*args):
+        raise ConnectionError("panne simulée")
+
+    # La panne échappe au traitement de la synchro, comme une base injoignable.
+    monkeypatch.setattr(worker, "executer", panne)
+    with pytest.raises(ConnectionError):
+        worker.un_tour()
+    db.refresh(synchro)
+    assert synchro.etat == EtatSynchro.en_cours
+
+    assert worker.un_tour() is False
+
+    db.refresh(synchro)
+    assert synchro.etat == EtatSynchro.echec and "interrompue" in synchro.erreur

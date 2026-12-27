@@ -236,10 +236,10 @@ def prendre_en_charge(db: Session):
 
 
 def marquer_interrompues(db: Session):
-    """Au démarrage du processus : ce qui était en cours ne reprendra pas."""
+    """Ce qui est en cours alors que le processus ne travaille pas ne reprendra pas."""
     db.query(Synchro).filter(Synchro.etat == EtatSynchro.en_cours).update({
         Synchro.etat: EtatSynchro.echec,
         Synchro.fin: func.now(),
-        Synchro.erreur: "Synchro interrompue par le redémarrage du processus.",
+        Synchro.erreur: "Synchro interrompue par une erreur ou un redémarrage du processus.",
     }, synchronize_session=False)
     db.commit()
