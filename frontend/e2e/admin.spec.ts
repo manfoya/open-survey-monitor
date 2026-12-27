@@ -1,0 +1,151 @@
+import { expect, test } from "@playwright/test";
+
+import { saisir, sansDefilementHorizontal, seConnecter, TAILLES } from "./outils";
+
+const NOUVEAU = "Autre-mot-de-passe-2";
+
+test("préparer une enquête de bout en bout", async ({ page }) => {
+  await seConnecter(page, "admin.fictif");
+  await expect(page).toHaveURL(/\/admin\/enquetes$/);
+  const dialogue = page.getByRole("dialog");
+  const detail = page.getByRole("region", { name: "Détail de l'enquête" });
+
+  await test.step("créer des comptes", async () => {
+    await page.getByRole("link", { name: "Comptes" }).click();
+    for (const nom of ["nouveau.chef", "autre.responsable"]) {
+      await page.getByRole("button", { name: "Créer un compte" }).click();
+      await dialogue.getByLabel("Identifiant du compte").fill(nom);
+      await dialogue.getByLabel("Mot de passe").fill(NOUVEAU);
+      await dialogue.getByRole("button", { name: "Créer" }).click();
+      await expect(dialogue).toHaveCount(0);
+      await expect(page.getByRole("link", { name: new RegExp(nom) })).toBeVisible();
+    }
+  });
+
+  await test.step("créer l'enquête", async () => {
+    await page.getByRole("link", { name: "Enquêtes" }).click();
+    await page.getByRole("button", { name: "Créer une enquête" }).click();
+    await dialogue.getByLabel("Nom de l'enquête").fill("Enquête Neuve");
+    await dialogue.getByRole("button", { name: "Créer" }).click();
+    await expect(detail.getByRole("heading", { name: "Enquête Neuve" })).toBeVisible();
+  });
+
+  await test.step("ajouter un niveau et cocher des droits", async () => {
+    await detail.getByRole("button", { name: "Ajouter un niveau" }).click();
+    await dialogue.getByLabel("Nom du niveau").fill("Agent");
+    await dialogue.getByRole("button", { name: "Ajouter" }).click();
+    await detail.getByRole("button", { name: "Agent", exact: true }).click();
+    const collecter = detail.getByRole("checkbox", { name: "Collecter des fiches" });
+    await expect(collecter).not.toBeChecked();
+    await collecter.click();
+    await expect(collecter).toBeChecked();
+    await expect(detail.getByRole("checkbox", { name: /Exporter les fiches/ })).toBeDisabled();
+    await page.reload();
+    await detail.getByRole("button", { name: "Agent", exact: true }).click();
+    await expect(collecter).toBeChecked();
+  });
+
+  await test.step("nommer puis remplacer le responsable, avec confirmation", async () => {
+    await detail.getByRole("button", { name: "Nommer un responsable" }).click();
+    await dialogue.getByLabel("Compte").selectOption("nouveau.chef");
+    await dialogue.getByRole("button", { name: "Nommer" }).click();
+    await expect(dialogue).toHaveCount(0);
+
+    await detail.getByRole("button", { name: "Nommer quelqu'un d'autre" }).click();
+    await dialogue.getByLabel("Compte").selectOption("autre.responsable");
+    // Sans la confirmation, rien ne part.
+    await dialogue.getByRole("button", { name: "Remplacer le responsable" }).click();
+    await expect(dialogue).toBeVisible();
+    await dialogue.getByRole("checkbox").check();
+    await dialogue.getByRole("button", { name: "Remplacer le responsable" }).click();
+    await expect(dialogue).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Enquête Neuve/ })).toContainText(
+      "autre.responsable",
+    );
+  });
+
+  await test.step("régler la source sans jamais revoir le secret", async () => {
+    await detail.getByRole("button", { name: "Régler la source" }).click();
+    await dialogue.getByLabel("Adresse du serveur CSWeb").fill("https://csweb.exemple.invalid");
+    await dialogue.getByLabel("Dictionnaire").fill("FICTIF_DICT");
+    await dialogue.getByLabel("Identifiant CSWeb").fill("lecteur.fictif");
+    await dialogue.getByLabel("Mot de passe CSWeb").fill("secret-fictif-tres-reconnaissable");
+    await dialogue.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(detail.getByText("Mot de passe : enregistré")).toBeVisible();
+
+    await page.reload();
+    await detail.getByRole("button", { name: "Régler la source" }).click();
+    await expect(dialogue.getByLabel("Mot de passe CSWeb")).toHaveValue("");
+    await expect(dialogue.getByLabel("Identifiant CSWeb")).toHaveValue("");
+    expect(await page.content()).not.toContain("secret-fictif-tres-reconnaissable");
+    await dialogue.getByRole("button", { name: "Annuler" }).click();
+
+    await detail.getByRole("button", { name: "Tester la connexion" }).click();
+    await expect(detail.getByRole("alert")).toBeVisible();
+  });
+
+  await test.step("activer puis terminer", async () => {
+    await detail.getByRole("button", { name: "Activer l'enquête" }).click();
+    await dialogue.getByRole("button", { name: "Activer" }).click();
+    await expect(page.getByRole("link", { name: /Enquête Neuve/ })).toContainText("Active");
+
+    await detail.getByRole("button", { name: "Terminer l'enquête" }).click();
+    await dialogue.getByRole("button", { name: "Annuler" }).click();
+    await expect(page.getByRole("link", { name: /Enquête Neuve/ })).toContainText("Active");
+    await detail.getByRole("button", { name: "Terminer l'enquête" }).click();
+    await dialogue.getByRole("button", { name: "Oui, terminer" }).click();
+    await expect(page.getByRole("link", { name: /Enquête Neuve/ })).toContainText("Terminée");
+    await expect(detail.getByRole("button", { name: "Régler la source" })).toHaveCount(0);
+    await expect(detail.getByRole("checkbox", { name: "Collecter des fiches" })).toBeDisabled();
+  });
+});
+
+test("nouveau mot de passe, désactivation et réactivation d'un compte", async ({ page }) => {
+  await seConnecter(page, "admin.fictif");
+  const dialogue = page.getByRole("dialog");
+  const detail = page.getByRole("region", { name: "Détail du compte" });
+  await page.getByRole("link", { name: "Comptes" }).click();
+  await page.getByRole("link", { name: /a\.modifier/ }).click();
+  await expect(detail.getByRole("heading", { name: "a.modifier" })).toBeVisible();
+
+  await detail.getByRole("button", { name: "Désactiver" }).click();
+  await dialogue.getByRole("button", { name: "Oui, désactiver" }).click();
+  await expect(page.getByRole("link", { name: /a\.modifier/ })).toContainText("Désactivé");
+  await detail.getByRole("button", { name: "Réactiver" }).click();
+  await dialogue.getByRole("button", { name: "Réactiver" }).click();
+  await expect(page.getByRole("link", { name: /a\.modifier/ })).toContainText("Actif");
+
+  await detail.getByRole("button", { name: "Nouveau mot de passe" }).click();
+  await dialogue.getByLabel("Nouveau mot de passe").fill(NOUVEAU);
+  await dialogue.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialogue).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await saisir(page, "a.modifier", NOUVEAU);
+  await expect(page).toHaveURL(/\/sans-enquete$/);
+});
+
+test("un compte ordinaire n'entre pas dans le portail", async ({ page }) => {
+  await seConnecter(page, "principale");
+
+  for (const chemin of ["/admin/enquetes", "/admin/comptes"]) {
+    await page.goto(chemin);
+    await expect(page.getByRole("heading", { name: "Accès refusé" })).toBeVisible();
+    await expect(page.getByText("sans.enquete")).toHaveCount(0);
+  }
+});
+
+for (const { nom, viewport } of TAILLES) {
+  test.describe(nom, () => {
+    test.use({ viewport });
+
+    test("le portail tient dans l'écran", async ({ page }) => {
+      await seConnecter(page, "admin.fictif");
+      await expect(page.getByRole("heading", { name: "Niveaux et droits" })).toBeVisible();
+      await sansDefilementHorizontal(page);
+      await page.getByRole("link", { name: "Comptes" }).click();
+      await expect(page.getByRole("button", { name: "Créer un compte" })).toBeVisible();
+      await sansDefilementHorizontal(page);
+    });
+  });
+}

@@ -1,6 +1,7 @@
 # backend/app/api/v1/admin.py
 # Portail d'administration. L'accès admin est vérifié à l'inclusion du routeur.
 
+from collections import defaultdict
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,10 +11,10 @@ from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.core.secret_source import chiffrer
 from app.core.security import get_password_hash
-from app.models.enquetes import Droit, Enquete
+from app.models.enquetes import Droit, Enquete, Membre
 from app.models.users import User
 from app.schemas.enquetes import (
-    CompteCreate, CompteOut, CompteUpdate,
+    CompteAdminOut, CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
     NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut, SynchroOut,
 )
@@ -25,12 +26,28 @@ from app.services.variables import enregistrer_variables
 router = APIRouter()
 
 
-@router.get("/comptes", response_model=List[CompteOut])
+def _avec_enquetes(db: Session, comptes: list) -> list:
+    noms = defaultdict(list)
+    lignes = (
+        db.query(Membre.user_id, Enquete.nom)
+        .join(Enquete, Enquete.id == Membre.enquete_id)
+        .filter(Membre.retire_le.is_(None), Membre.user_id.in_([c.id for c in comptes]))
+        .order_by(Enquete.id)
+    )
+    for user_id, nom in lignes:
+        noms[user_id].append(nom)
+    return [
+        CompteAdminOut(**CompteOut.model_validate(c).model_dump(), enquetes=noms[c.id])
+        for c in comptes
+    ]
+
+
+@router.get("/comptes", response_model=List[CompteAdminOut])
 def lister_comptes(db: Session = Depends(get_db)):
-    return db.query(User).order_by(User.username).all()
+    return _avec_enquetes(db, db.query(User).order_by(User.username).all())
 
 
-@router.post("/comptes", response_model=CompteOut, status_code=201)
+@router.post("/comptes", response_model=CompteAdminOut, status_code=201)
 def creer_compte(donnees: CompteCreate, db: Session = Depends(get_db)):
     if db.query(User).filter(User.username == donnees.username).first():
         raise HTTPException(status_code=409, detail="Cet identifiant existe déjà.")
@@ -41,10 +58,10 @@ def creer_compte(donnees: CompteCreate, db: Session = Depends(get_db)):
     )
     db.add(compte)
     db.commit()
-    return compte
+    return _avec_enquetes(db, [compte])[0]
 
 
-@router.patch("/comptes/{compte_id}", response_model=CompteOut)
+@router.patch("/comptes/{compte_id}", response_model=CompteAdminOut)
 def modifier_compte(compte_id: int, donnees: CompteUpdate, db: Session = Depends(get_db)):
     compte = db.query(User).filter(User.id == compte_id).first()
     if not compte:
@@ -69,7 +86,7 @@ def modifier_compte(compte_id: int, donnees: CompteUpdate, db: Session = Depends
     if donnees.password is not None:
         compte.password_hash = get_password_hash(donnees.password)
     db.commit()
-    return compte
+    return _avec_enquetes(db, [compte])[0]
 
 
 def _detail(db: Session, enquete: Enquete) -> EnqueteAdminOut:
