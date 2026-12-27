@@ -364,6 +364,8 @@ Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris
 - Texte brut : titre de 200 caractères au maximum, contenu de 2 000. L'interface doit l'afficher sans l'interpréter.
 - Un membre retiré n'a plus accès à ses messages ; s'il revient, il les retrouve.
 
+- Page Messages : reçus et envoyés, 20 par page, et « Écrire un message » (à toute son équipe, à un niveau plus bas ou à une personne) avec `envoyer_messages`. Le texte est montré tel quel, sans HTML ni liens.
+
 ### Export Excel
 `GET /{enquete_id}/soumissions/export.xlsx` (`exporter_fiches`), aussi sur une enquête terminée : une ligne par fiche visible et non supprimée, avec les filtres `membre_id`, `avec_equipe`, `du` et `au` des listes, et `etat` comme la carte.
 - Chaque export laisse une trace : qui, quand, quels filtres et combien de fiches, jamais le contenu. Pas de fichier si la trace ne s'enregistre pas. `GET /{enquete_id}/exports` la donne au niveau 1 seulement, les plus récents d'abord.
