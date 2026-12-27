@@ -276,6 +276,11 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - L'interface des enquêtes a un sélecteur d'enquête, visible seulement si la personne en suit plusieurs.
 - Une page n'affiche jamais les données de deux enquêtes à la fois.
 
+### Mise en ligne
+- En production, le cookie de session exige HTTPS : sur une adresse `http://`, la connexion ne tient pas. Cette exigence est voulue.
+- Seule l'interface est publique, derrière nginx ; `docker-compose.yml` ne publie l'API et l'interface que sur `127.0.0.1`.
+- L'interface construite (réglage `standalone`) se lance par `npm start`, qui démarre son propre serveur. Voir `DEPLOYMENT.md`.
+
 ### Base de l'interface
 - Style « carnet de terrain » : `docs/maquettes/STYLE.md`. Les polices sont servies par l'application.
 - Le navigateur n'appelle jamais l'API : seul le serveur Next le fait, avec le jeton gardé dans un cookie `httpOnly`.

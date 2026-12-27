@@ -1,111 +1,136 @@
-# Guide de Déploiement VPS
+# Déploiement sur un serveur
 
-Ce projet est configuré pour être déployé facilement avec Docker et Docker Compose.
+L'application est faite de quatre programmes :
 
-> [!TIP]
-> Si vous préférez un déploiement manuel (sans Docker), consultez le guide **[DEPLOYMENT_MANUAL.md](./DEPLOYMENT_MANUAL.md)** (pas à jour).
+| Programme | Rôle | Écoute |
+|---|---|---|
+| PostgreSQL | la seule base | interne |
+| API (FastAPI) | toutes les règles et les droits | `127.0.0.1:8000` |
+| Synchro (`python -m app.worker`) | lit les sources ; **un seul exemplaire** | rien |
+| Interface (Next.js) | les pages ; seule à appeler l'API | `127.0.0.1:3000` |
 
-## Prérequis
+Seule l'interface est ouverte au public, derrière nginx.
 
-Sur votre serveur VPS (Ubuntu/Debian recommandé) :
+**HTTPS est obligatoire.** En production, le cookie de session n'est envoyé qu'en HTTPS :
+sur une adresse `http://` (par exemple `http://<adresse IP>:3000`), la page de connexion
+s'affiche mais la connexion ne tient pas. Seul `http://localhost`, sur le serveur
+lui-même, fait exception. Il faut donc un nom de domaine et un certificat (voir plus bas).
 
-1.  **Installer Docker et Docker Compose**
-    ```bash
-    # Mettre à jour les paquets
-    sudo apt update
-    sudo apt install ca-certificates curl gnupg
+## Avec Docker
 
-    # Ajouter la clé GPG officielle de Docker
-    sudo install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-    sudo chmod a+r /etc/apt/keyrings/docker.gpg
+Prérequis : Docker et Docker Compose
+([documentation officielle](https://docs.docker.com/engine/install/)).
 
-    # Ajouter le dépôt
-    echo \
-      "deb [arch="$(dpkg --print-architecture)" signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
-      "$(. /etc/os-release && echo "$VERSION_CODENAME")" stable" | \
-      sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+### Les réglages
 
-    # Installer Docker
-    sudo apt update
-    sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-    ```
+À la racine du dépôt, un fichier `.env`, **jamais dans Git** :
 
-2.  **Cloner le projet**
-    ```bash
-    git clone <votre-depot-git> open-survey-monitor
-    cd open-survey-monitor
-    ```
+```sh
+POSTGRES_PASSWORD=   # openssl rand -hex 32 (il entre dans une adresse : pas de @ ni de /)
+SECRET_KEY=          # openssl rand -hex 32
+SOURCE_SECRET_KEY=   # openssl rand -hex 32, différente de SECRET_KEY
+FIRST_USER_USERNAME= # le premier compte, un admin
+FIRST_USER_PASSWORD= # 8 caractères minimum, 72 octets maximum
+```
 
-## Configuration
+- `SECRET_KEY` signe les sessions. `SOURCE_SECRET_KEY` chiffre les identifiants des
+  sources : la perdre oblige à les ressaisir.
+- `FIRST_USER_*` ne sert que tant qu'aucun compte admin n'existe. Une fois connecté,
+  changez ce mot de passe au portail, puis videz ces deux lignes.
+- Facultatif : `FRONTEND_PORT` et `BACKEND_PORT`, sous la forme `127.0.0.1:3000`.
 
-1.  **Configurer les variables d'environnement**
-    ```bash
-    cp .env.example .env
-    nano .env
-    ```
-    Modifiez les valeurs dans `.env` pour votre production (mots de passe, domaine, etc.).
+### Lancer
 
-> **Note**: `NEXT_PUBLIC_API_URL` est utilisé par le navigateur. Si vous n'avez pas de domaine, mettez l'IP publique du VPS.
+```sh
+docker compose up -d --build
+docker compose ps        # db, backend, worker et frontend doivent tourner
+docker compose logs -f   # en cas de souci
+```
 
-## Lancement
+Le backend applique les migrations et crée le premier compte à son démarrage.
 
-1.  **Construire et lancer les conteneurs**
-    ```bash
-    docker compose up -d --build
-    ```
+### Mettre à jour
 
-2.  **Vérifier que tout tourne**
-    ```bash
-    docker compose ps
-    ```
-
-3.  **Accès**
-    - Frontend : `http://<votre-ip>:3000`
-    - Backend API : `http://<votre-ip>:8000/docs`
-    - Base de données : Port 5432 (interne au réseau docker)
-
-    > **Note** : Le conteneur backend exécute automatiquement les migrations de base de données et le seed initial (création du super admin) au démarrage.
-
-
-## Sécurisation (HTTPS & Domaine)
-
-Pour mettre votre site en ligne avec un vrai nom de domaine (ex: `mon-site.com`) et HTTPS :
-
-1.  **Installer Nginx** (Reverse Proxy)
-    ```bash
-    sudo apt install nginx
-    ```
-
-2.  **Configurer Nginx**
-    Copiez le fichier de configuration exemple :
-    ```bash
-    sudo cp nginx.conf.example /etc/nginx/sites-available/open-survey-monitor
-    ```
-    Editez le fichier pour mettre votre nom de domaine :
-    ```bash
-    sudo nano /etc/nginx/sites-available/open-survey-monitor
-    # Remplacez "example.com" par votre domaine
-    ```
-    Activez le site :
-    ```bash
-    sudo ln -s /etc/nginx/sites-available/open-survey-monitor /etc/nginx/sites-enabled/
-    sudo nginx -t
-    sudo systemctl restart nginx
-    ```
-
-3.  **Installer Certbot (SSL gratuit)**
-    ```bash
-    sudo apt install certbot python3-certbot-nginx
-    sudo certbot --nginx -d votre-domaine.com
-    ```
-    Certbot va configurer automatiquement les certificats SSL et le renouvellement.
-
-## Mise à jour
-
-Pour mettre à jour l'application après un `git pull` :
-
-```bash
+```sh
+git pull
 docker compose up -d --build
 ```
-Ceci reconstruira les images avec le nouveau code et relancera les conteneurs.
+
+Les données restent dans le volume PostgreSQL. `docker compose down -v` les efface.
+
+## Sans Docker
+
+Prérequis : Python 3.12, Node.js 22, PostgreSQL 15.
+
+Créez une base et son utilisateur, avec un mot de passe à vous :
+
+```sh
+sudo -u postgres createuser --pwprompt survey_user
+sudo -u postgres createdb --owner survey_user open_survey_monitor
+```
+
+Le backend :
+
+```sh
+cd backend
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env               # puis remplir DATABASE_URL, les clés et FIRST_USER_*
+set -a; . ./.env; set +a
+alembic upgrade head
+python -m scripts.initial_data     # avant uvicorn : crée le premier compte admin
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+La synchro, à part, avec les mêmes réglages (un seul exemplaire) :
+
+```sh
+python -m app.worker
+```
+
+L'interface :
+
+```sh
+cd frontend
+npm ci
+npm run build
+API_URL=http://127.0.0.1:8000/api/v1 npm start -- --port 3000 --hostname 127.0.0.1
+```
+
+`npm start` lance le serveur construit (réglage « standalone »). Pour que les trois
+programmes redémarrent avec la machine, confiez-les à systemd ou à un outil équivalent.
+
+## nginx et HTTPS
+
+```sh
+sudo apt install nginx certbot python3-certbot-nginx
+sudo cp nginx.conf.example /etc/nginx/sites-available/open-survey-monitor
+sudo nano /etc/nginx/sites-available/open-survey-monitor   # mettre votre nom de domaine
+sudo ln -s /etc/nginx/sites-available/open-survey-monitor /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d suivi.exemple.org                  # votre nom de domaine
+```
+
+Certbot ajoute le certificat, la redirection vers HTTPS et le renouvellement. L'API n'est
+pas exposée : le navigateur ne lui parle jamais.
+
+## Relier une source CSPro
+
+Au portail admin, « Régler la source » demande l'adresse de CSWeb (en `https://`), le nom
+du dictionnaire, et un compte CSWeb réservé à l'application, qui ne peut que lire ce
+dictionnaire et ses données. CSPro 8 est nécessaire.
+
+## Essayer sur un téléphone
+
+Ceci sert à essayer, avec des données fictives, en mode développement et sur votre réseau
+local : la version construite demande HTTPS.
+
+1. Le téléphone et l'ordinateur sont sur le même réseau Wi-Fi.
+2. Trouvez l'adresse de l'ordinateur sur ce réseau (`ip -4 addr`), par exemple
+   `192.168.1.20`.
+3. Lancez l'interface avec **cette adresse**, pas `0.0.0.0` :
+   `npm run dev -- --hostname 192.168.1.20`.
+4. Sur le téléphone, et sur l'ordinateur, ouvrez `http://192.168.1.20:3000`.
+
+L'API reste sur `127.0.0.1:8000`. Si la page ne répond pas, ouvrez le port 3000 dans le
+pare-feu de l'ordinateur, le temps de l'essai.
