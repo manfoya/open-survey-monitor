@@ -3,10 +3,11 @@
 from datetime import date, datetime
 from typing import Annotated, Any, Optional
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
 from app.models.controles import Decision, Resultat
 from app.models.donnees import StatutSoumission, Validite
+from app.services.textes import texte_facultatif
 
 
 class ControleOut(BaseModel):
@@ -217,4 +218,6 @@ class DecisionIn(BaseModel):
     decision: Decision
     # Celle de la soumission telle qu'elle a été lue.
     version: str
-    motif: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]] = None
+    motif: Optional[Annotated[
+        str, StringConstraints(max_length=2000), BeforeValidator(texte_facultatif)
+    ]] = None

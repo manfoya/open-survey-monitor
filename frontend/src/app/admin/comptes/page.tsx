@@ -3,11 +3,18 @@ import Link from "next/link";
 import { ActionEnDialogue } from "@/composants/action-en-dialogue";
 import { Alerte, Champ, TitreDePage } from "@/composants/ui";
 import { api } from "@/lib/api";
-import type { CompteAdmin, EnqueteAdmin, MembreAdmin, Niveau } from "@/lib/types";
+import type { Compte, CompteAdmin, EnqueteAdmin, MembreAdmin, Niveau } from "@/lib/types";
 
-import { activerCompte, ajouterAUneEnquete, changerMotDePasse, creerCompte } from "../actions";
+import {
+  activerCompte,
+  ajouterAUneEnquete,
+  changerMotDePasse,
+  creerCompte,
+  supprimerCompte,
+} from "../actions";
 import { estAdmin } from "../admin";
 
+import { CaseAdministrateur } from "./administrateur";
 import { ChampsAjout, type EnqueteOuverte } from "./ajout";
 
 /** Les enquêtes auxquelles on peut ajouter quelqu'un, avec leurs niveaux et leurs membres. */
@@ -49,7 +56,8 @@ export default async function Comptes({
   searchParams: Promise<{ compte?: string }>;
 }) {
   if (!(await estAdmin())) return null;
-  const [comptes, ouvertes] = await Promise.all([
+  const [moi, comptes, ouvertes] = await Promise.all([
+    api<Compte>("/auth/moi"),
     api<CompteAdmin[]>("/admin/comptes"),
     enquetesOuvertes(),
   ]);
@@ -74,12 +82,10 @@ export default async function Comptes({
                 autoComplete="off"
                 autoCapitalize="none"
                 required
+                aide="3 à 30 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas, en commençant par une lettre."
               />
               <NouveauMotDePasse />
-              <label className="flex min-h-11 items-center gap-2.5">
-                <input type="checkbox" name="est_admin" className="h-[22px] w-[22px] accent-appli" />
-                Compte administrateur
-              </label>
+              <CaseAdministrateur />
               <ChampsAjout enquetes={ouvertes} facultatif />
             </ActionEnDialogue>
           }
@@ -146,7 +152,7 @@ export default async function Comptes({
                 >
                   <NouveauMotDePasse libelle="Nouveau mot de passe" />
                 </ActionEnDialogue>
-                {choisi.est_actif ? (
+                {choisi.id === moi.id ? null : choisi.est_actif ? (
                   <ActionEnDialogue
                     bouton="Désactiver"
                     variante="retrait"
@@ -166,10 +172,26 @@ export default async function Comptes({
                     <p>La personne pourra de nouveau se connecter.</p>
                   </ActionEnDialogue>
                 )}
+                {choisi.supprimable && choisi.id !== moi.id ? (
+                  <ActionEnDialogue
+                    bouton="Supprimer"
+                    variante="retrait"
+                    titre={`Supprimer ${choisi.username} ?`}
+                    valider="Oui, supprimer"
+                    action={supprimerCompte.bind(null, choisi.id)}
+                  >
+                    <p>Ce compte n&apos;a jamais servi. La suppression est définitive.</p>
+                  </ActionEnDialogue>
+                ) : null}
               </div>
             </div>
             <p className="mt-3 bg-white text-[15px]">
               Changer le mot de passe déconnecte la personne partout.
+              {choisi.id === moi.id
+                ? " C'est votre compte : vous ne pouvez ni le désactiver ni le supprimer."
+                : choisi.supprimable
+                  ? ""
+                  : " Ce compte a déjà servi : il se désactive mais ne se supprime pas."}
             </p>
           </>
         ) : null}

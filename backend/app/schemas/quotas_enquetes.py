@@ -4,17 +4,17 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from app.schemas.enquetes import ModaliteOut, Texte
+from app.schemas.enquetes import ModaliteOut, TexteLibre
 
 
 class QuotaIn(BaseModel):
-    description: Texte
+    description: TexteLibre
     # Vérifiée par services/conditions.py.
     definition: dict[str, Any]
 
 
 class QuotaUpdate(BaseModel):
-    description: Optional[Texte] = None
+    description: Optional[TexteLibre] = None
     definition: Optional[dict[str, Any]] = None
     est_actif: Optional[bool] = None
 

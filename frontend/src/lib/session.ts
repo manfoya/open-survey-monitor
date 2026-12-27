@@ -3,6 +3,10 @@ import "server-only";
 /** Le jeton reste dans un cookie que le navigateur ne peut pas lire en JavaScript. */
 export const COOKIE_JETON = "osm_jeton";
 
+/** Prouve qu'on s'est déjà connecté d'ici : les essais d'un inconnu ne ralentissent pas. */
+export const COOKIE_APPAREIL = "osm_appareil";
+export const DUREE_APPAREIL_SECONDES = 365 * 24 * 60 * 60;
+
 /** La dernière enquête choisie, liée à un compte. */
 export const COOKIE_ENQUETE = "osm_enquete";
 

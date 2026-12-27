@@ -33,7 +33,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     except JWTError:
         raise credentials_exception
         
-    user = db.query(User).filter(User.username == token_data.username).first()
+    user = db.query(User).filter(User.username == token_data.username.lower()).first()
     if user is None or not user.est_actif:
         raise credentials_exception
     # Jeton émis avant le dernier changement de mot de passe.

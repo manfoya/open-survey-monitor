@@ -24,7 +24,22 @@ export type Compte = {
   est_actif: boolean;
 };
 
-export type CompteAdmin = Compte & { enquetes: string[] };
+export type CompteAdmin = Compte & { enquetes: string[]; supprimable: boolean };
+
+export type PageHistorique = {
+  total: number;
+  page: number;
+  taille: number;
+  elements: {
+    id: number;
+    fait_le: string;
+    acteur: string;
+    action: string;
+    compte: string | null;
+    enquete: string | null;
+    detail: string | null;
+  }[];
+};
 
 export type Enquete = {
   id: number;
