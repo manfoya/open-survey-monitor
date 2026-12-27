@@ -112,3 +112,17 @@ def test_reopening_an_abandoned_survey_keeps_the_checks(db, moi):
     changer(moi, objet, "terminee")
 
     assert changer(moi, objet, "active").status_code == 409
+
+
+@pytest.mark.parametrize("depart", [StatutEnquete.preparation, StatutEnquete.terminee])
+def test_principal_account_must_be_active_to_activate_or_reopen(db, moi, depart):
+    objet = enquete(db, statut=depart)
+    principale = membre(db, objet, "principale.fictive", 1)
+    principale.user.est_actif = False
+    db.commit()
+
+    assert changer(moi, objet, "active").status_code == 409
+
+    principale.user.est_actif = True
+    db.commit()
+    assert changer(moi, objet, "active").status_code == 200
