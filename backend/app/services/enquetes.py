@@ -15,6 +15,7 @@ from app.models.enquetes import (
 )
 from app.models.donnees import Soumission
 from app.models.users import User
+from app.services.controles import recalculer
 from app.services.soumissions import rattacher
 
 TRANSITIONS = {
@@ -254,6 +255,8 @@ def nommer_responsable(db: Session, enquete: Enquete, username: str):
             if membre.chef_id == ancien.id and membre.id != nouveau.id:
                 membre.chef_id = nouveau.id
         db.flush()
+    # La chaîne des chefs décide des zones.
+    recalculer(db, enquete.id)
 
 
 def descendants(membres: list, racine_id: int) -> set:

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
 from app.models.donnees import EtatSynchro, OrigineSynchro, Soumission, Synchro
 from app.models.enquetes import Enquete, Membre, StatutEnquete
+from app.services.controles import recalculer
 from app.services.conversion import convertir, sans_caracteres_nuls
 from app.services.enquetes import verrouiller_enquete
 from app.services.variables import enregistrer_variables, lister_variables
@@ -144,6 +145,8 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
         if id_source not in lignes and soumission.supprimee_le is None:
             soumission.supprimee_le = func.now()
             compteurs["supprimees"] += 1
+
+    recalculer(db, enquete.id)
 
     synchro.lues = len(lignes)
     for nom in [
