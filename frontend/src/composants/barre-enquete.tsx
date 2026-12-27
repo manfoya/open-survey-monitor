@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 import { choisirEnquete, seDeconnecter } from "@/lib/actions";
 
@@ -161,16 +161,17 @@ export function BarreEnquete({ enquete, enquetes, onglets, nom, niveau }: Props)
         <ul className="text-encre">
           {enquetes.map((e) => (
             <li key={e.id} className="border-b border-filet">
-              <form action={choisirEnquete.bind(null, e.id)}>
-                <button
-                  type="submit"
-                  onClick={() => setChoix(false)}
-                  className={`min-h-12 w-full px-2 text-left ${e.id === enquete.id ? "bg-leger font-bold" : ""}`}
-                  aria-current={e.id === enquete.id ? "true" : undefined}
-                >
-                  {e.nom}
-                </button>
-              </form>
+              <button
+                type="button"
+                onClick={() => {
+                  setChoix(false);
+                  startTransition(() => choisirEnquete(e.id));
+                }}
+                className={`min-h-12 w-full px-2 text-left ${e.id === enquete.id ? "bg-leger font-bold" : ""}`}
+                aria-current={e.id === enquete.id ? "true" : undefined}
+              >
+                {e.nom}
+              </button>
             </li>
           ))}
         </ul>

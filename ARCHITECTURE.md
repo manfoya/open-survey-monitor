@@ -283,6 +283,11 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Le sélecteur d'enquête n'apparaît qu'avec plusieurs enquêtes.
 - `GET /api/v1/auth/moi` dit qui est connecté (identifiant, admin ou non).
 
+### Connexion et session
+- Après connexion, un admin va au portail, les autres à leur enquête : la dernière choisie par ce compte s'il en est toujours membre, sinon la première non terminée. Sans enquête, une page l'explique.
+- L'adresse demandée avant la connexion est reprise seulement si elle reste dans l'application (un chemin, jamais une autre origine).
+- Une session refusée par l'API (jeton périmé, mot de passe changé, compte désactivé) ramène à la connexion avec un message, et le cookie est effacé (`/deconnexion`, sans effet sur une session encore valable).
+
 ### Fiche d'une soumission
 - Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
 - Une variable absente de la source reste dans la liste, sans être affichée. Une enquête terminée ne permet plus de changer la liste.
