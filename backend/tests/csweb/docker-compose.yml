@@ -1,0 +1,18 @@
+# CSWeb jetable pour les tests, séparé de l'application. Voir LISEZMOI.md.
+# Tous les mots de passe d'ici sont fictifs et ne servent qu'aux tests.
+services:
+  csweb:
+    build: .
+    ports:
+      - "127.0.0.1:8083:80"
+    volumes:
+      - ../exemples:/exemples:ro,z
+    depends_on:
+      - csweb_db
+  csweb_db:
+    image: docker.io/library/mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: racine-fictive
+      MYSQL_DATABASE: csweb
+    tmpfs:
+      - /var/lib/mysql
