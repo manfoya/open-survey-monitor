@@ -1,9 +1,15 @@
 import time
 
+from fastapi.testclient import TestClient
+
+from app.connecteurs import VariableSource
+from app.main import app
 from app.models.controles import AffectationZone, Controle, Regle, ZoneEnquete
-from app.models.donnees import EtatSynchro, Soumission
+from app.models.donnees import EtatSynchro, Soumission, VariableEnquete
+from app.models.quotas_enquetes import ObjectifQuota, QuotaEnquete
 from app.services.controles import recalculer
 from app.services.enquetes import verrouiller_enquete
+from tests.fabriques import entetes, url
 from tests.source_fictive import enquete_prete, ligne, source, synchroniser  # noqa: F401
 
 NOMBRE = 10_000
@@ -76,3 +82,43 @@ def test_ten_thousand_submissions_with_every_rule(db, source, record_property):
     assert db.query(Controle).count() == NOMBRE * len(REGLES)
     record_property("secondes", mesures)
     print(f"\n{NOMBRE} soumissions, {len(REGLES)} règles, secondes : {mesures}")
+
+
+def test_ten_thousand_submissions_and_twenty_quotas(db, source, record_property):
+    objet, chef, agent = enquete_prete(db)
+    types = {"age": "nombre", "sexe": "liste", "ville": "texte", "biens": "choix_multiple",
+             "naissance": "date"}
+    for nom, type_variable in types.items():
+        db.add(VariableEnquete(enquete_id=objet.id, nom_source=nom, libelle=nom,
+                               type=type_variable))
+    for numero in range(20):
+        definition = {"combinator": "and", "rules": [
+            {"field": "sexe", "operator": "equals", "value": "2"},
+            {"field": "age", "operator": "greater_equal", "value": numero},
+            {"combinator": "or", "rules": [
+                {"field": "ville", "operator": "contains", "value": "fictive"},
+                {"field": "biens", "operator": "in_list", "value": "1,3"},
+                {"field": "naissance", "operator": "less_than", "value": "2000-01-01"},
+            ]},
+        ]}
+        quota = QuotaEnquete(enquete_id=objet.id, description=f"Quota {numero}",
+                             definition=definition)
+        db.add(quota)
+        db.flush()
+        for membre in (chef, agent):
+            db.add(ObjectifQuota(enquete_id=objet.id, quota_id=quota.id, membre_id=membre.id,
+                                 cible=1000))
+    db.commit()
+    reponses = {"age": "30", "sexe": "2", "ville": "Ville fictive", "biens": ["2", "3"],
+                "naissance": "1996-05-04"}
+    source.variables += [VariableSource(n, n, t) for n, t in types.items()]
+    source.lignes = [ligne(f"s{i}", q1=f"{i}", **reponses) for i in range(NOMBRE)]
+    synchroniser(db, objet)
+
+    debut = time.perf_counter()
+    reponse = TestClient(app).get(url(objet, "/quotas"), headers=entetes(chef.user))
+    secondes = round(time.perf_counter() - debut, 2)
+
+    assert [(q["realises"], q["signalements"]) for q in reponse.json()] == [(NOMBRE, [])] * 20
+    record_property("secondes", secondes)
+    print(f"\n{NOMBRE} soumissions, 20 quotas, secondes : {secondes}")
