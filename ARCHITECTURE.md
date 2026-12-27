@@ -182,7 +182,7 @@ La synchro se lance par un bouton et de façon planifiée.
 
 - Le bouton et la planification créent une demande dans `synchros`. Seules les enquêtes actives sont synchronisées.
 - L'intervalle est réglé par enquête avec `gerer_regles` : 15 minutes au minimum, désactivé par défaut.
-- Un processus séparé de l'API (`python -m app.worker`) traite les demandes. Un verrou PostgreSQL garantit qu'un seul tourne. À son redémarrage, une synchro interrompue passe en `echec`.
+- Un processus séparé de l'API (`python -m app.worker`) traite les demandes. Un verrou PostgreSQL garantit qu'un seul tourne. Après une erreur imprévue ou un redémarrage, une synchro interrompue passe en `echec` au tour suivant.
 - Une source qui ne renvoie rien alors que l'enquête a des soumissions est un échec.
 - Une soumission renvoyée deux fois à l'identique est gardée une fois. Avec un contenu différent, c'est un échec : le message donne l'identifiant, jamais les réponses. Une soumission sans identifiant est aussi un échec.
 - Une soumission qui réapparaît n'est plus marquée supprimée.

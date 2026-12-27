@@ -47,6 +47,16 @@ def traiter_une_demande() -> bool:
         return True
 
 
+def un_tour() -> bool:
+    """
+    Le verrou garantit qu'on est seul et les demandes sont traitées une à une : entre
+    deux tours, une synchro encore en_cours a été abandonnée par une erreur ou un arrêt.
+    """
+    with SessionLocal() as db:
+        marquer_interrompues(db)
+    return traiter_une_demande()
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # Sans cela, le processus n°1 d'un conteneur ignore la demande d'arrêt.
@@ -58,17 +68,12 @@ def main() -> int:
         return 1
     logger.info("Processus de synchro démarré")
 
-    reprise_faite = False
     while True:
         # Si cette connexion est perdue, le verrou aussi : l'erreur arrête le processus.
         verrou.execute(text("SELECT 1"))
         travail = False
         try:
-            if not reprise_faite:
-                with SessionLocal() as db:
-                    marquer_interrompues(db)
-                reprise_faite = True
-            travail = traiter_une_demande()
+            travail = un_tour()
         except Exception as erreur:
             # Le type seul : un message pourrait contenir des données.
             logger.error("Erreur du processus : %s", type(erreur).__name__)

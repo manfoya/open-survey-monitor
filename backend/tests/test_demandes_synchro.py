@@ -93,7 +93,7 @@ def test_interrupted_sync_fails_on_restart(db, base):
     marquer_interrompues(db)
 
     synchro = db.get(Synchro, synchro_id)
-    assert synchro.etat == EtatSynchro.echec and "redémarrage" in synchro.erreur
+    assert synchro.etat == EtatSynchro.echec and "interrompue" in synchro.erreur
     assert lancer(base[0], base[1]).status_code == 201
 
 
