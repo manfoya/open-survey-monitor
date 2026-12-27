@@ -336,6 +336,11 @@ La semaine en cours (fuseau de l'enquête) et les précédentes, jamais les suiv
 ### Points de la carte
 `GET /{enquete_id}/soumissions/points`, avec les filtres des listes et `etat` (`valide`, `invalide`, `a_evaluer`, `partiel`, `refus` ou `statut_vide`) : pour chaque fiche non supprimée, identifiant, position, état, membre et agent, sans aucune réponse. Les fiches sans position sont dans une seconde liste, sans position. Chaque liste a 5 000 lignes au maximum, avec son indicateur de coupure (`coupe`, `sans_position_coupe`).
 
+### Page Carte
+- Leaflet et le fond OpenStreetMap, avec la mention obligatoire. Le navigateur charge les images du fond directement chez OpenStreetMap, qui voit donc la région regardée, jamais les fiches. Sans le fond, la page marche.
+- Mêmes filtres que la liste des fiches, avec l'état. Les points sont regroupés quand ils se serrent ; les fiches sans position sont à part ; une liste coupée est annoncée.
+- `GET /{enquete_id}/zones-carte?du=&au=` ne demande pas `gerer_zones` : le niveau 1 reçoit toutes les zones, les autres celles qui s'appliquent à eux et aux personnes placées sous eux, héritées d'un chef comprises, un jour au moins de la période.
+
 ### Valeurs reçues
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
 - `GET /{enquete_id}/valeurs-recues/agent` (`gerer_membres`) : les codes libres, ceux du membre connecté et ceux des personnes placées sous lui, membres retirés compris ; tous pour le niveau 1. Pour chacun : le nombre de fiches et `libre`. Un code détenu par quelqu'un d'autre n'apparaît pas. Un code gardé par un membre retiré n'est pas libre.

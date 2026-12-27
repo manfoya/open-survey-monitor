@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.models.controles import TypeRegle
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
+from app.schemas.controles import ZoneOut
 from app.schemas.soumissions import (
     AgentFiltrable, AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, Points, SoumissionBase,
     SoumissionDetail, SoumissionOut, ZoneDuJour, ExportOut, PageExports,
@@ -183,6 +184,17 @@ def lire_points(
     db: Session = Depends(get_db),
 ):
     return tableaux.points(db, membre, choix, etat)
+
+
+@router.get("/{enquete_id}/zones-carte", response_model=List[ZoneOut])
+def lire_zones_carte(
+    du: Optional[date] = None,
+    au: Optional[date] = None,
+    membre: Membre = Depends(get_membre),
+    db: Session = Depends(get_db),
+):
+    """Sans gerer_zones : seulement les zones du périmètre de la personne."""
+    return tableaux.zones_carte(db, membre, du, au)
 
 
 @router.get("/{enquete_id}/soumissions/export.xlsx", response_class=export.FichierEphemere)

@@ -43,6 +43,7 @@ export function DetailFiche({
   fuseau,
   ici,
   suivante,
+  surLaCarte,
 }: {
   enqueteId: string;
   fiche: FicheComplete;
@@ -51,6 +52,8 @@ export function DetailFiche({
   ici: string;
   /** Où aller après une décision ; sans elle, on reste sur la fiche. */
   suivante?: string;
+  /** La fiche est déjà montrée sur la carte. */
+  surLaCarte?: boolean;
 }) {
   const jour = jourDeLaFiche(fiche, fuseau);
   const duree =
@@ -120,7 +123,7 @@ export function DetailFiche({
       {fiche.position ? (
         <p className="bg-white">
           {fiche.position.texte}{" "}
-          {fiche.position.sur_la_carte ? (
+          {fiche.position.sur_la_carte && !surLaCarte ? (
             <Link href={`/enquetes/${enqueteId}/carte?fiche=${fiche.id}`} className="underline">
               Voir sur la Carte
             </Link>

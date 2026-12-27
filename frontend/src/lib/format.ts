@@ -85,3 +85,13 @@ export function etatDe(fiche: Fiche): EtatFiche {
 }
 
 export const nombreDeFiches = (n: number) => `${n} fiche${n > 1 ? "s" : ""}`;
+
+/** Les points de la carte. Les couleurs gardent leur sens ; l'état est aussi écrit. */
+export const COULEURS_POINTS: Record<EtatFiche, string> = {
+  valide: "border-valide bg-white text-valide",
+  invalide: "border-invalide bg-white text-invalide",
+  a_evaluer: "border-encre bg-evaluer text-encre",
+  partiel: "border-second bg-leger text-encre",
+  refus: "border-second bg-leger text-encre",
+  statut_vide: "border-second bg-leger text-encre",
+};

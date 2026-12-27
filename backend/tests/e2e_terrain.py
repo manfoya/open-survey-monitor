@@ -5,14 +5,17 @@ placés autour de la semaine en cours ; frontend/e2e/outils.ts fait le même cal
 - « Enquête Terrain » : lue par les tests, jamais modifiée.
 - « Enquête Décisions » : les tests y décident.
 - « Enquête Close » : terminée. « Enquête Vide » : sans aucune fiche.
+- « Enquête Énorme » : plus de fiches que la carte n'en montre.
 """
 
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import insert
+
 from app.models.controles import AffectationZone, Regle, ZoneEnquete
 from app.models.donnees import (
-    EtatSynchro, ModaliteEnquete, OrigineSynchro, Synchro, VariableEnquete,
+    EtatSynchro, ModaliteEnquete, OrigineSynchro, Soumission, Synchro, VariableEnquete,
 )
 from app.models.enquetes import TOUS_LES_DROITS, StatutEnquete
 from app.services.controles import recalculer
@@ -156,11 +159,27 @@ def _close(db, lundi):
     db.commit()
 
 
+def _enorme(db, lundi):
+    """Plus de fiches que la carte n'en montre."""
+    objet = _enquete(db, "Enquête Énorme", [("Enquêteur", ["collecter"])])
+    fabriques.membre(db, objet, "g.directrice", 1)
+    db.execute(insert(Soumission), [
+        {
+            "enquete_id": objet.id, "id_source": f"g-{n}", "reponses": {},
+            "statut": "complet", "validite": "valide", "date_entretien": lundi,
+            "latitude": CENTRE[0] + n % 100 * 0.001, "longitude": CENTRE[1] + n // 100 * 0.001,
+        }
+        for n in range(5001)
+    ])
+    db.commit()
+
+
 def remplir(db):
     lundi = _lundi_dernier()
     _terrain(db, lundi)
     _decisions(db, lundi)
     _close(db, lundi)
+    _enorme(db, lundi)
     vide = _enquete(db, "Enquête Vide", [("Enquêteur", ["collecter"])])
     fabriques.membre(db, vide, "v.directrice", 1)
     db.commit()

@@ -8,9 +8,11 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.models.controles import ZoneEnquete
 from app.models.donnees import Soumission, Validite
 from app.models.enquetes import Droit, Membre, Niveau
 from app.models.users import User
+from app.services.controles import Zonage
 from app.services.enquetes import descendants
 from app.services.evaluations import (
     EtatFiche, Filtres, condition_etat, etat_de, filtrees, jour_sql, noms_des_membres,
@@ -127,6 +129,37 @@ def agents(db: Session, moi: Membre) -> list:
         if m.id in visibles and (m.retire_le is None or m.id in avec_fiches)
     ]
     return sorted(liste, key=lambda a: a["agent"])
+
+
+def zones_carte(db: Session, moi: Membre, du: date = None, au: date = None) -> list:
+    """
+    Le niveau 1 voit toutes les zones. Les autres, celles qui s'appliquent à eux et aux
+    personnes placées sous eux, héritées d'un chef comprises, un jour au moins de la
+    période (sans période : quel que soit le jour).
+    """
+    if du and au and au < du:
+        raise HTTPException(status_code=400, detail="La fin précède le début.")
+    toutes = db.query(ZoneEnquete).filter_by(enquete_id=moi.enquete_id).order_by(ZoneEnquete.id)
+    if moi.niveau.position == 1:
+        return toutes.all()
+    tous = db.query(Membre).filter(Membre.enquete_id == moi.enquete_id).all()
+    visibles = descendants(tous, moi.id) | {moi.id}
+    zonage = Zonage(db, moi.enquete_id)
+
+    # Les zones ne changent qu'au début et au lendemain de la fin d'une affectation.
+    premier, dernier = du or date.min, au or date.max
+    jours = {premier}
+    for periodes in zonage.affectations.values():
+        for debut, fin, _ in periodes:
+            if debut and premier < debut <= dernier:
+                jours.add(debut)
+            if fin and premier <= fin < dernier:
+                jours.add(fin + timedelta(days=1))
+
+    utiles = {
+        zone.id for membre in visibles for jour in jours for zone in zonage.zones(membre, jour)
+    }
+    return [zone for zone in toutes if zone.id in utiles]
 
 
 def points(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche = None) -> dict:
