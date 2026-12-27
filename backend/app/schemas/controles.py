@@ -50,12 +50,17 @@ class MaxParJour(Parametres):
     maximum: int = Field(ge=1, le=100_000)
 
 
+class Doublon(Parametres):
+    pass
+
+
 PARAMETRES = {
     TypeRegle.duree_minimale: DureeMinimale,
     TypeRegle.heures_travail: HeuresTravail,
     TypeRegle.jours_interdits: JoursInterdits,
     TypeRegle.gps: Gps,
     TypeRegle.max_par_jour: MaxParJour,
+    TypeRegle.doublon: Doublon,
 }
 
 

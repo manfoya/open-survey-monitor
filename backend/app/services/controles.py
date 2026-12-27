@@ -39,6 +39,8 @@ class Contexte:
             self.affectations[affectation.membre_id].append(
                 (affectation.date_debut, affectation.date_fin, zones[affectation.zone_id])
             )
+        self.soumissions = soumissions
+        self._premieres = None
         # Soumissions d'un même agent le même jour, pour le maximum par jour.
         self.journees = defaultdict(list)
         for soumission in soumissions:
@@ -71,6 +73,15 @@ class Contexte:
             )
             self._rangs[cle] = {s.id: rang for rang, s in enumerate(datees, start=1)}
         return self._rangs[cle]
+
+    def premiere(self, soumission):
+        """La première reçue des soumissions qui ont les mêmes réponses."""
+        if self._premieres is None:
+            self._premieres = {}
+            # L'identifiant interne suit l'ordre de réception.
+            for autre in sorted(self.soumissions, key=lambda s: s.id):
+                self._premieres.setdefault(empreinte(autre.reponses), autre)
+        return self._premieres[empreinte(soumission.reponses)]
 
     def zones(self, membre_id: int, jour: date) -> list:
         """Celles du membre, sinon de son chef le plus proche qui en a ce jour-là."""
@@ -170,12 +181,20 @@ def max_par_jour(soumission, parametres: dict, contexte: Contexte):
     return Resultat.reussi if reussi else Resultat.a_evaluer, {"total": total, "rang": rang}
 
 
+def doublon(soumission, parametres: dict, contexte: Contexte):
+    premiere = contexte.premiere(soumission)
+    if premiere.id == soumission.id:
+        return Resultat.reussi, None
+    return Resultat.a_evaluer, {"soumission_id": premiere.id, "id_source": premiere.id_source}
+
+
 FONCTIONS = {
     TypeRegle.duree_minimale.value: duree_minimale,
     TypeRegle.heures_travail.value: heures_travail,
     TypeRegle.jours_interdits.value: jours_interdits,
     TypeRegle.gps.value: gps,
     TypeRegle.max_par_jour.value: max_par_jour,
+    TypeRegle.doublon.value: doublon,
 }
 
 

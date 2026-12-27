@@ -19,6 +19,7 @@ class TypeRegle(str, enum.Enum):
     jours_interdits = "jours_interdits"
     gps = "gps"
     max_par_jour = "max_par_jour"
+    doublon = "doublon"
 
 
 class Resultat(str, enum.Enum):

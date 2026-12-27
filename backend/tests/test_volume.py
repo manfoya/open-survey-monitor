@@ -37,6 +37,7 @@ REGLES = {
     "jours_interdits": {"jours_semaine": [7], "dates": []},
     "gps": {},
     "max_par_jour": {"maximum": 20},
+    "doublon": {},
 }
 
 
@@ -74,4 +75,4 @@ def test_ten_thousand_submissions_with_every_rule(db, source, record_property):
     assert db.query(Soumission).count() == NOMBRE
     assert db.query(Controle).count() == NOMBRE * len(REGLES)
     record_property("secondes", mesures)
-    print(f"\n{NOMBRE} soumissions, 5 règles, secondes : {mesures}")
+    print(f"\n{NOMBRE} soumissions, {len(REGLES)} règles, secondes : {mesures}")

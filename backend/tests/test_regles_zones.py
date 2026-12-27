@@ -55,6 +55,7 @@ def test_rules_are_listed_inactive_by_default(base):
 
     assert [r["type"] for r in regles] == [
         "duree_minimale", "heures_travail", "jours_interdits", "gps", "max_par_jour",
+        "doublon",
     ]
     assert not any(r["active"] for r in regles)
 
