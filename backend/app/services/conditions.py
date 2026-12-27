@@ -16,7 +16,8 @@ from zoneinfo import ZoneInfo
 
 from app.models.donnees import TypeVariable
 from app.services.conversion import (
-    FORMAT_UNIX, en_texte, lire_date, lire_heure, lire_moment, sans_caracteres_nuls,
+    FORMAT_UNIX, FORMATS_COMPACTS, en_texte, lire_date, lire_heure, lire_heure_compacte,
+    lire_moment, sans_caracteres_nuls,
 )
 
 PROFONDEUR_MAX = 10
@@ -92,6 +93,8 @@ def _heure(brut, format_date, fuseau: ZoneInfo):
     texte = _texte(brut)
     if texte is None:
         return None
+    if format_date in FORMATS_COMPACTS:
+        return _minute(lire_heure_compacte(texte, format_date))
     try:
         if format_date and format_date != FORMAT_UNIX:
             moment = datetime.strptime(texte, format_date)

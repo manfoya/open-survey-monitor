@@ -54,7 +54,7 @@ def connecteur(compte=LECTEUR, adresse=ADRESSE, dictionnaire=DICTIONNAIRE):
 
 
 def numeros(soumissions_lues) -> list:
-    return [s.reponses["HH_NUMBER"] for s in soumissions_lues]
+    return [int(s.reponses["HH_NUMBER"]) for s in soumissions_lues]
 
 
 def lire(objet) -> list:
@@ -118,11 +118,11 @@ def test_cases_added_changed_and_deleted_while_reading(serveur):
         lues += lot
 
     assert numeros(lues) == [1, 2, 3, 4, 5, 7, 8, 9, 10]
-    assert {s.reponses["HH_NUMBER"]: s.reponses["HH_TENURE"] for s in lues}[5] == 2
+    assert dict(zip(numeros(lues), (s.reponses["HH_TENURE"] for s in lues)))[5] == "2"
     # La lecture suivante voit le reste.
     suivantes = lire(connecteur())
     assert numeros(suivantes) == [1, 3, 4, 5, 7, 8, 9, 10]
-    assert suivantes[0].reponses["HH_TENURE"] == 2
+    assert suivantes[0].reponses["HH_TENURE"] == "2"
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_a_survey_synchronised_from_csweb(db, serveur, enquete_cspro):
     assert synchro.etat == EtatSynchro.reussie, synchro.erreur
     assert (synchro.lues, synchro.ajoutees) == (3, 3)
     regler_fonctions(db, enquete_cspro)
-    lignes = {s.reponses["HH_NUMBER"]: s for s in soumissions(db, enquete_cspro).values()}
+    lignes = {int(s.reponses["HH_NUMBER"]): s for s in soumissions(db, enquete_cspro).values()}
     assert [lignes[n].statut.value for n in (1, 2, 3)] == ["complet", "partiel", "complet"]
     assert lignes[1].membre_id and (lignes[1].latitude, lignes[1].longitude) == (6.37, 2.42)
     assert (lignes[1].fin - lignes[1].debut).total_seconds() == 1800
@@ -185,7 +185,7 @@ def test_an_unreadable_case_does_not_block_the_others(db, serveur, enquete_cspro
     assert synchro.fiches_illisibles == [
         {"id_source": fiche(2)["uuid"], "raison": "HH_TENURE : nombre attendu"}
     ]
-    assert soumissions(db, enquete_cspro)[fiche(2)["uuid"]].reponses["HH_TENURE"] == 1
+    assert soumissions(db, enquete_cspro)[fiche(2)["uuid"]].reponses["HH_TENURE"] == "1"
 
 
 def publication(nom: str, *items) -> str:
@@ -235,7 +235,7 @@ def test_photos_audio_and_check_boxes(serveur):
     assert [(v.nom, v.type) for v in objet.lister_variables()] == [
         ("NUMERO", "nombre"), ("CHOIX", "choix_multiple"),
     ]
-    assert [s.reponses for s in lire(objet)] == [{"NUMERO": 1, "CHOIX": ["A", "C"]}]
+    assert [s.reponses for s in lire(objet)] == [{"NUMERO": "0001", "CHOIX": ["A", "C"]}]
     assert serveur.revision("PHOTOS_DICT") == revision
 
 
