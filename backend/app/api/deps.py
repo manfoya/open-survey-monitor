@@ -45,3 +45,8 @@ def get_ancien_user(current_user: User = Depends(get_current_user)):
     if current_user.est_admin or current_user.role is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé.")
     return current_user
+
+def get_admin(current_user: User = Depends(get_current_user)):
+    if not current_user.est_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Réservé aux administrateurs.")
+    return current_user

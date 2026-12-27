@@ -1,0 +1,61 @@
+# backend/app/api/v1/admin.py
+# Portail d'administration. L'accès admin est vérifié à l'inclusion du routeur.
+
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import get_password_hash
+from app.models.users import User
+from app.schemas.enquetes import CompteCreate, CompteOut, CompteUpdate
+
+router = APIRouter()
+
+
+@router.get("/comptes", response_model=List[CompteOut])
+def lister_comptes(db: Session = Depends(get_db)):
+    return db.query(User).order_by(User.username).all()
+
+
+@router.post("/comptes", response_model=CompteOut, status_code=201)
+def creer_compte(donnees: CompteCreate, db: Session = Depends(get_db)):
+    if db.query(User).filter(User.username == donnees.username).first():
+        raise HTTPException(status_code=409, detail="Cet identifiant existe déjà.")
+    compte = User(
+        username=donnees.username,
+        password_hash=get_password_hash(donnees.password),
+        est_admin=donnees.est_admin,
+    )
+    db.add(compte)
+    db.commit()
+    return compte
+
+
+@router.patch("/comptes/{compte_id}", response_model=CompteOut)
+def modifier_compte(compte_id: int, donnees: CompteUpdate, db: Session = Depends(get_db)):
+    compte = db.query(User).filter(User.id == compte_id).first()
+    if not compte:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+
+    if donnees.est_actif is False and compte.est_admin:
+        # Verrou : deux désactivations simultanées ne doivent pas vider la liste.
+        admins_actifs = (
+            db.query(User.id)
+            .filter(User.est_admin, User.est_actif)
+            .order_by(User.id)
+            .with_for_update()
+            .all()
+        )
+        if [ligne.id for ligne in admins_actifs] == [compte.id]:
+            raise HTTPException(
+                status_code=409, detail="Impossible de désactiver le dernier admin actif."
+            )
+
+    if donnees.est_actif is not None:
+        compte.est_actif = donnees.est_actif
+    if donnees.password is not None:
+        compte.password_hash = get_password_hash(donnees.password)
+    db.commit()
+    return compte
