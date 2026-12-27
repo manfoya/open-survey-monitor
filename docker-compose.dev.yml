@@ -1,0 +1,20 @@
+# Base PostgreSQL de démonstration, sur cette machine seulement. Son nom de projet, son
+# volume et son port lui sont propres : elle ne touche à aucune autre base.
+#   docker compose -f docker-compose.dev.yml up -d      démarrer
+#   docker compose -f docker-compose.dev.yml down -v    tout effacer pour recommencer
+name: osm-demo
+
+services:
+  db_demo:
+    image: docker.io/library/postgres:15-alpine
+    environment:
+      POSTGRES_DB: osm_demo
+      # Sans mot de passe : données fictives, port ouvert sur la machine locale seule.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - donnees_demo:/var/lib/postgresql/data
+
+volumes:
+  donnees_demo:
