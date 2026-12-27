@@ -32,11 +32,19 @@ class SoumissionBase(BaseModel):
     date_entretien: Optional[date]
     latitude: Optional[float]
     longitude: Optional[float]
-    reponses: dict[str, Any]
     supprimee_le: Optional[datetime]
 
 
+class ZoneDuJour(BaseModel):
+    id: int
+    nom: str
+
+
 class SoumissionOut(SoumissionBase):
+    # Vide pour une fiche sans membre.
+    agent: Optional[str]
+    # Celles qui s'appliquaient à l'agent le jour de la fiche.
+    zones: list[ZoneDuJour]
     # Vide sans le droit voir_details_controles.
     controles: Optional[list[ControleOut]] = None
     # À renvoyer avec une décision.
@@ -68,6 +76,7 @@ class ReponseLisible(BaseModel):
 
 
 class SoumissionDetail(SoumissionOut):
+    reponses: dict[str, Any]
     decisions: list[DecisionOut]
     # Les variables choisies, dans l'ordre choisi.
     importantes: list[ReponseLisible]

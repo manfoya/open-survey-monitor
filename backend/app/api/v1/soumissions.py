@@ -1,7 +1,9 @@
 # backend/app/api/v1/soumissions.py
 """Soumissions d'une enquête : listes, nombres et décisions."""
 
+from datetime import date
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
@@ -13,14 +15,25 @@ from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
 from app.schemas.soumissions import (
     ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, SoumissionBase,
-    SoumissionDetail, SoumissionOut,
+    SoumissionDetail, SoumissionOut, ZoneDuJour,
 )
 from app.services import evaluations, fiches
+from app.services.controles import Zonage
+from app.services.evaluations import Filtres
 
 router = APIRouter()
 
 PAGE = Query(1, ge=1, le=1_000_000)
 TAILLE = Query(50, ge=1, le=200)
+
+
+def filtres(
+    membre_id: Optional[int] = Query(None, ge=1, le=ID_MAX),
+    avec_equipe: bool = False,
+    du: Optional[date] = None,
+    au: Optional[date] = None,
+) -> Filtres:
+    return Filtres(membre_id, avec_equipe, du, au)
 
 
 def _sorties(db: Session, soumissions: list, membre: Membre) -> list:
@@ -45,9 +58,18 @@ def _sorties(db: Session, soumissions: list, membre: Membre) -> list:
             sortie.valeur = None
         return sortie
 
+    noms = evaluations.noms_des_membres(db, {s.membre_id for s in soumissions})
+    zonage = Zonage(db, membre.enquete_id)
+    fuseau = ZoneInfo(membre.enquete.fuseau_horaire)
+
     return [
         SoumissionOut(
             **SoumissionBase.model_validate(s).model_dump(),
+            agent=noms.get(s.membre_id),
+            zones=[
+                ZoneDuJour(id=z.id, nom=z.nom)
+                for z in evaluations.zones_du_jour(zonage, s, fuseau)
+            ],
             controles=[controle(c) for c in s.controles] if detail else None,
             version=evaluations.version(s),
         )
@@ -67,6 +89,7 @@ def _detail(db: Session, soumission: Soumission, membre: Membre) -> SoumissionDe
     importantes, fiche = fiches.composer(db, soumission)
     return SoumissionDetail(
         **_sorties(db, [soumission], membre)[0].model_dump(),
+        reponses=soumission.reponses,
         importantes=importantes,
         fiche=fiche,
         decisions=[
@@ -88,10 +111,13 @@ def lister_soumissions(
     statut: Optional[StatutSoumission] = None,
     validite: Optional[Validite] = None,
     inclure_supprimees: bool = False,
+    choix: Filtres = Depends(filtres),
     membre: Membre = Depends(get_membre),
     db: Session = Depends(get_db),
 ):
-    resultat = evaluations.lister(db, membre, page, taille, statut, validite, inclure_supprimees)
+    resultat = evaluations.lister(
+        db, membre, page, taille, statut, validite, inclure_supprimees, choix
+    )
     return _page(db, membre, page, taille, resultat)
 
 
@@ -99,15 +125,21 @@ def lister_soumissions(
 def lister_a_evaluer(
     page: int = PAGE,
     taille: int = TAILLE,
+    choix: Filtres = Depends(filtres),
     membre: Membre = Depends(exiger_droit(Droit.evaluer_soumissions)),
     db: Session = Depends(get_db),
 ):
-    return _page(db, membre, page, taille, evaluations.a_evaluer(db, membre, page, taille))
+    resultat = evaluations.a_evaluer(db, membre, page, taille, choix)
+    return _page(db, membre, page, taille, resultat)
 
 
 @router.get("/{enquete_id}/soumissions/nombres", response_model=Nombres)
-def compter(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
-    return evaluations.nombres(db, membre)
+def compter(
+    choix: Filtres = Depends(filtres),
+    membre: Membre = Depends(get_membre),
+    db: Session = Depends(get_db),
+):
+    return evaluations.nombres(db, membre, choix)
 
 
 @router.get("/{enquete_id}/soumissions/par-jour", response_model=ParJour)

@@ -23,22 +23,50 @@ from app.models.enquetes import Enquete, Membre
 RAYON_TERRE_METRES = 6_371_008.8
 
 
+def jour_entretien(soumission, fuseau: ZoneInfo):
+    """Date d'entretien, sinon jour du début."""
+    if soumission.date_entretien:
+        return soumission.date_entretien
+    return soumission.debut.astimezone(fuseau).date() if soumission.debut else None
+
+
+class Zonage:
+    """Les zones qui s'appliquent à un membre un jour donné."""
+
+    def __init__(self, db: Session, enquete_id: int):
+        self.chefs = dict(
+            db.query(Membre.id, Membre.chef_id).filter(Membre.enquete_id == enquete_id)
+        )
+        zones = {z.id: z for z in db.query(ZoneEnquete).filter_by(enquete_id=enquete_id)}
+        self.affectations = defaultdict(list)
+        for affectation in db.query(AffectationZone).filter_by(
+            enquete_id=enquete_id, est_active=True
+        ):
+            self.affectations[affectation.membre_id].append(
+                (affectation.date_debut, affectation.date_fin, zones[affectation.zone_id])
+            )
+
+    def zones(self, membre_id: int, jour: date) -> list:
+        """Celles du membre, sinon de son chef le plus proche qui en a ce jour-là."""
+        vus = set()
+        while membre_id and membre_id not in vus:
+            vus.add(membre_id)
+            zones = [
+                zone for debut, fin, zone in self.affectations.get(membre_id, [])
+                if (debut is None or debut <= jour) and (fin is None or jour <= fin)
+            ]
+            if zones:
+                return zones
+            membre_id = self.chefs.get(membre_id)
+        return []
+
+
 class Contexte:
     """Ce que les règles lisent en plus de la soumission."""
 
     def __init__(self, db: Session, enquete: Enquete, soumissions: list):
         self.fuseau = ZoneInfo(enquete.fuseau_horaire)
-        self.chefs = dict(
-            db.query(Membre.id, Membre.chef_id).filter(Membre.enquete_id == enquete.id)
-        )
-        zones = {z.id: z for z in db.query(ZoneEnquete).filter_by(enquete_id=enquete.id)}
-        self.affectations = defaultdict(list)
-        for affectation in db.query(AffectationZone).filter_by(
-            enquete_id=enquete.id, est_active=True
-        ):
-            self.affectations[affectation.membre_id].append(
-                (affectation.date_debut, affectation.date_fin, zones[affectation.zone_id])
-            )
+        self.zonage = Zonage(db, enquete.id)
         self.soumissions = soumissions
         self._premieres = {}
         # Soumissions d'un même agent le même jour, pour le maximum par jour.
@@ -50,10 +78,7 @@ class Contexte:
         self._rangs = {}
 
     def jour(self, soumission):
-        """Date d'entretien, sinon jour du début."""
-        if soumission.date_entretien:
-            return soumission.date_entretien
-        return soumission.debut.astimezone(self.fuseau).date() if soumission.debut else None
+        return jour_entretien(soumission, self.fuseau)
 
     def journee(self, soumission):
         if soumission.membre_id:
@@ -84,20 +109,6 @@ class Contexte:
             for autre in sorted(self.soumissions, key=lambda s: s.id):
                 self._premieres.setdefault(cle(autre), autre)
         return self._premieres[cle(soumission)]
-
-    def zones(self, membre_id: int, jour: date) -> list:
-        """Celles du membre, sinon de son chef le plus proche qui en a ce jour-là."""
-        vus = set()
-        while membre_id and membre_id not in vus:
-            vus.add(membre_id)
-            zones = [
-                zone for debut, fin, zone in self.affectations.get(membre_id, [])
-                if (debut is None or debut <= jour) and (fin is None or jour <= fin)
-            ]
-            if zones:
-                return zones
-            membre_id = self.chefs.get(membre_id)
-        return []
 
 
 def _incoherente(soumission) -> bool:
@@ -153,7 +164,7 @@ def gps(soumission, parametres: dict, contexte: Contexte):
     jour = contexte.jour(soumission)
     if soumission.latitude is None or not soumission.membre_id or not jour:
         return Resultat.a_evaluer, None
-    zones = contexte.zones(soumission.membre_id, jour)
+    zones = contexte.zonage.zones(soumission.membre_id, jour)
     if not zones:
         return Resultat.a_evaluer, None
     ecarts = [

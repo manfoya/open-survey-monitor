@@ -275,10 +275,15 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
 - Une variable absente de la source reste dans la liste, sans être affichée. Une enquête terminée ne permet plus de changer la liste.
 - Ce choix ne change ni les contrôles, ni la validité, ni la version d'une fiche.
-- Le détail d'une soumission, et lui seul, donne à toute personne qui peut la lire : `importantes` (les variables choisies, dans l'ordre choisi, avec une valeur vide si la question est sans réponse) puis `fiche` (les questions répondues, dans l'ordre du questionnaire). La route des variables reste réservée à `gerer_regles`, et les listes ne changent pas.
+- Le détail d'une soumission, et lui seul, donne à toute personne qui peut la lire : `importantes` (les variables choisies, dans l'ordre choisi, avec une valeur vide si la question est sans réponse) puis `fiche` (les questions répondues, dans l'ordre du questionnaire). La route des variables reste réservée à `gerer_regles`.
 - Chaque entrée donne le nom, le libellé, le type, `repetee`, `disparue`, la valeur brute et `modalite`, qui a la forme de la valeur (liste pour un choix multiple ou une variable répétée, liste de listes pour les deux), vide où aucun libellé n'existe. La modalité est cherchée par texte exact, puis comme nombre (`1` = `01`).
 - Une variable disparue de la source n'est pas dans `importantes`. Ses anciennes réponses sont à la fin de `fiche`, marquées `disparue`.
 - L'ordre du questionnaire est celui du dernier import.
+
+### Listes des fiches
+- Filtres de la liste, des fiches à évaluer et des nombres par état : `membre_id` (la personne seule, ou avec celles placées sous elle si `avec_equipe`), `du` et `au` (bornes comprises, sur le jour d'entretien sinon le jour du début, dans le fuseau de l'enquête ; une fiche sans jour est alors exclue). Un membre qu'on ne peut pas voir donne 404.
+- Chaque fiche porte `agent` (l'identifiant du compte, vide sans membre) et `zones` : celles qui s'appliquent à l'agent ce jour-là, comme pour le contrôle GPS (les siennes, sinon celles de son chef le plus proche qui en a). Vide sans membre ou sans jour.
+- Les listes ne renvoient pas `reponses` : seul le détail les donne.
 
 ### Valeurs reçues
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
