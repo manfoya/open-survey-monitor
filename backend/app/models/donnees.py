@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
+from app.models import controles  # noqa: F401  (relation Soumission.controles)
 
 
 class Fonction(str, enum.Enum):
@@ -27,6 +28,12 @@ class StatutSoumission(str, enum.Enum):
     complet = "complet"
     partiel = "partiel"
     refus = "refus"
+
+
+class Validite(str, enum.Enum):
+    valide = "valide"
+    invalide = "invalide"
+    a_evaluer = "a_evaluer"
 
 
 class EtatSynchro(str, enum.Enum):
@@ -105,6 +112,13 @@ class Soumission(Base):
     longitude = Column(Float, nullable=True)
     reponses = Column(JSONB, nullable=False)
     supprimee_le = Column(DateTime(timezone=True), nullable=True)
+    # Vide si la soumission n'est pas complète ou a été supprimée.
+    validite = Column(Enum(Validite), nullable=True)
+    reponses_changees_depuis_rejet = Column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+
+    controles = relationship("Controle", order_by="Controle.type_regle", viewonly=True)
 
 
 class Synchro(Base):
