@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.deps import get_admin, get_ancien_user
-from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys, admin, enquetes
+from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys, admin, enquetes, controles
 
 app = FastAPI(
     title="Open Survey Monitor API",
@@ -55,6 +55,7 @@ app.include_router(
 )
 
 app.include_router(enquetes.router, prefix="/api/v1/enquetes", tags=["Enquêtes et membres"])
+app.include_router(controles.router, prefix="/api/v1/enquetes", tags=["Contrôles et zones"])
 
 @app.get("/")
 def read_root():
