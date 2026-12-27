@@ -38,6 +38,7 @@ class Droit(str, enum.Enum):
     gerer_zones = "gerer_zones"
     gerer_regles = "gerer_regles"
     envoyer_messages = "envoyer_messages"
+    exporter_fiches = "exporter_fiches"
 
 
 TOUS_LES_DROITS = [droit.value for droit in Droit]

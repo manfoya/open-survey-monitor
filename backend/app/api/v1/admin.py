@@ -10,7 +10,7 @@ from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.core.secret_source import chiffrer
 from app.core.security import get_password_hash
-from app.models.enquetes import Enquete
+from app.models.enquetes import Droit, Enquete
 from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
@@ -121,9 +121,20 @@ def lister_niveaux(enquete_id: int, db: Session = Depends(get_db)):
     return regles.lister_niveaux(db, enquete_id)
 
 
+def _garder_droit_d_export(demandes: list, actuels: list):
+    """Seul le responsable principal accorde ou retire exporter_fiches."""
+    export = Droit.exporter_fiches
+    if demandes is not None and (export in demandes) != (export.value in actuels):
+        raise HTTPException(
+            status_code=403,
+            detail="Seul le responsable principal peut changer le droit exporter_fiches.",
+        )
+
+
 @router.post("/enquetes/{enquete_id}/niveaux", response_model=NiveauOut, status_code=201)
 def ajouter_niveau(enquete_id: int, donnees: NiveauCreate, db: Session = Depends(get_db)):
     enquete = regles.verrouiller_enquete(db, enquete_id)
+    _garder_droit_d_export(donnees.droits, [])
     niveau = regles.ajouter_niveau(db, enquete, **donnees.model_dump())
     db.commit()
     return niveau
@@ -135,6 +146,9 @@ def modifier_niveau(
 ):
     enquete = regles.verrouiller_enquete(db, enquete_id)
     niveau = regles.lire_niveau(db, enquete_id, niveau_id)
+    # Le niveau 1 a déjà sa règle : il garde tous les droits.
+    if niveau.position != 1:
+        _garder_droit_d_export(donnees.droits, niveau.droits)
     regles.modifier_niveau(db, enquete, niveau, **donnees.model_dump())
     db.commit()
     return niveau

@@ -17,7 +17,7 @@ from app.schemas.soumissions import (
     AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, Points, SoumissionBase,
     SoumissionDetail, SoumissionOut, ZoneDuJour,
 )
-from app.services import evaluations, fiches, tableaux
+from app.services import evaluations, export, fiches, tableaux
 from app.services.controles import Zonage
 from app.services.evaluations import EtatFiche, Filtres
 
@@ -165,6 +165,19 @@ def lire_points(
     db: Session = Depends(get_db),
 ):
     return tableaux.points(db, membre, choix, etat)
+
+
+@router.get("/{enquete_id}/soumissions/export.xlsx", response_class=export.FichierEphemere)
+def exporter_fiches(
+    choix: Filtres = Depends(filtres),
+    membre: Membre = Depends(exiger_droit(Droit.exporter_fiches)),
+    db: Session = Depends(get_db),
+):
+    # Une même vue de la base pour tout le fichier, même si une synchro passe pendant ce temps.
+    db.commit()
+    db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+    dossier, chemin = export.exporter(db, membre, choix)
+    return export.FichierEphemere(dossier, chemin, f"enquete-{membre.enquete_id}-fiches.xlsx")
 
 
 @router.get("/{enquete_id}/soumissions/{soumission_id}", response_model=SoumissionDetail)
