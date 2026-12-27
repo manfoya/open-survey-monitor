@@ -1,6 +1,6 @@
 # backend/app/models/users.py
 
-from sqlalchemy import Column, Integer, String, ForeignKey, Enum
+from sqlalchemy import Boolean, CheckConstraint, Column, Integer, String, ForeignKey, Enum
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 import enum
@@ -19,13 +19,19 @@ class User(Base):
     La hiérarchie est gérée par le champ 'chef_id' (Adjacency List Pattern).
     """
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("NOT est_admin OR role IS NULL", name="ck_users_admin_sans_role"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     
-    # On met une valeur par défaut, mais 'nullable=False' est crucial pour la cohérence.
-    role = Column(Enum(RoleEnum), default=RoleEnum.agent, nullable=False)
+    # Ancien modèle : vide pour un admin et pour les comptes des nouvelles enquêtes.
+    role = Column(Enum(RoleEnum), nullable=True)
+
+    est_admin = Column(Boolean, nullable=False, default=False, server_default="false")
+    est_actif = Column(Boolean, nullable=False, default=True, server_default="true")
     
     # Code CSPro : C'est le lien crucial avec les données du terrain.
     # Nullable car le Directeur et les superviseurs n'ont pas de tablette pour enquêter.

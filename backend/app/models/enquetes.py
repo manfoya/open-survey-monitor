@@ -1,0 +1,116 @@
+# backend/app/models/enquetes.py
+
+import enum
+
+from sqlalchemy import (
+    Boolean, CheckConstraint, Column, DateTime, Enum, ForeignKey,
+    ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import relationship
+
+from app.core.database import Base
+
+FUSEAU_PAR_DEFAUT = "Africa/Porto-Novo"
+NIVEAUX_MIN = 2
+NIVEAUX_MAX = 5
+
+
+class StatutEnquete(str, enum.Enum):
+    preparation = "preparation"
+    active = "active"
+    terminee = "terminee"
+
+
+class TypeSource(str, enum.Enum):
+    cspro = "cspro"
+    kobo = "kobo"
+
+
+class Droit(str, enum.Enum):
+    collecter = "collecter"
+    voir_details_controles = "voir_details_controles"
+    evaluer_soumissions = "evaluer_soumissions"
+    valider_invalides = "valider_invalides"
+    gerer_membres = "gerer_membres"
+    gerer_quotas = "gerer_quotas"
+    gerer_zones = "gerer_zones"
+    gerer_regles = "gerer_regles"
+    envoyer_messages = "envoyer_messages"
+
+
+TOUS_LES_DROITS = [droit.value for droit in Droit]
+
+
+class Enquete(Base):
+    __tablename__ = "enquetes"
+
+    id = Column(Integer, primary_key=True)
+    nom = Column(String, nullable=False)
+    statut = Column(
+        Enum(StatutEnquete), nullable=False,
+        default=StatutEnquete.preparation, server_default=StatutEnquete.preparation.value,
+    )
+    fuseau_horaire = Column(
+        String, nullable=False, default=FUSEAU_PAR_DEFAUT, server_default=FUSEAU_PAR_DEFAUT
+    )
+    type_source = Column(Enum(TypeSource), nullable=False)
+
+    niveaux = relationship("Niveau", order_by="Niveau.position", viewonly=True)
+
+
+class Niveau(Base):
+    __tablename__ = "niveaux"
+    __table_args__ = (
+        # Différée : la renumérotation passe par des doublons temporaires.
+        UniqueConstraint(
+            "enquete_id", "position", name="uq_niveaux_enquete_position",
+            deferrable=True, initially="DEFERRED",
+        ),
+        UniqueConstraint("id", "enquete_id", name="uq_niveaux_id_enquete"),
+        CheckConstraint(
+            f"position BETWEEN 1 AND {NIVEAUX_MAX}", name="ck_niveaux_position"
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
+    position = Column(Integer, nullable=False)
+    nom = Column(String, nullable=False)
+    droits = Column(ARRAY(String), nullable=False, default=list, server_default="{}")
+    multi_enquetes = Column(Boolean, nullable=False, default=False, server_default="false")
+
+
+class Membre(Base):
+    __tablename__ = "membres"
+    __table_args__ = (
+        UniqueConstraint("user_id", "enquete_id", name="uq_membres_user_enquete"),
+        UniqueConstraint("enquete_id", "code_agent", name="uq_membres_enquete_code_agent"),
+        UniqueConstraint("id", "enquete_id", name="uq_membres_id_enquete"),
+        # Les clés composées interdisent un niveau ou un chef d'une autre enquête.
+        ForeignKeyConstraint(
+            ["niveau_id", "enquete_id"], ["niveaux.id", "niveaux.enquete_id"],
+            name="fk_membres_niveau_enquete",
+        ),
+        ForeignKeyConstraint(
+            ["chef_id", "enquete_id"], ["membres.id", "membres.enquete_id"],
+            name="fk_membres_chef_enquete",
+        ),
+        # Seul le responsable principal n'a pas de chef.
+        Index(
+            "uq_membres_responsable_actif", "enquete_id", unique=True,
+            postgresql_where=text("chef_id IS NULL AND retire_le IS NULL"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
+    niveau_id = Column(Integer, nullable=False)
+    chef_id = Column(Integer, nullable=True)
+    code_agent = Column(String, nullable=True)
+    retire_le = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User")
+    enquete = relationship("Enquete", viewonly=True)
+    niveau = relationship("Niveau", viewonly=True)
