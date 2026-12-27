@@ -21,6 +21,17 @@ HORODATAGE_ISO = re.compile(
 )
 
 
+def sans_caracteres_nuls(valeur):
+    """PostgreSQL refuse U+0000 : on le retire des textes, à toute profondeur."""
+    if isinstance(valeur, str):
+        return valeur.replace("\x00", "")
+    if isinstance(valeur, dict):
+        return {sans_caracteres_nuls(c): sans_caracteres_nuls(v) for c, v in valeur.items()}
+    if isinstance(valeur, (list, tuple)):
+        return [sans_caracteres_nuls(element) for element in valeur]
+    return valeur
+
+
 def en_texte(valeur) -> Optional[str]:
     """Valeur simple sous forme de texte, ou None si elle est absente."""
     if valeur is None:

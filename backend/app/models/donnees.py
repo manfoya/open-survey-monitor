@@ -136,6 +136,7 @@ class Synchro(Base):
     codes_inconnus = Column(Integer, nullable=False, default=0, server_default="0")
     dates_illisibles = Column(Integer, nullable=False, default=0, server_default="0")
     gps_illisibles = Column(Integer, nullable=False, default=0, server_default="0")
+    caracteres_nuls = Column(Integer, nullable=False, default=0, server_default="0")
     erreur = Column(Text, nullable=True)
     # Nombre de suppressions accepté à la demande, et nombre refusé à l'échec.
     suppressions_acceptees = Column(Integer, nullable=True)

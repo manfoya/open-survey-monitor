@@ -223,6 +223,7 @@ class SynchroOut(BaseModel):
     codes_inconnus: int
     dates_illisibles: int
     gps_illisibles: int
+    caracteres_nuls: int
     erreur: Optional[str]
     suppressions_acceptees: Optional[int]
     suppressions_refusees: Optional[int]

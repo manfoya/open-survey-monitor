@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.connecteurs import VariableSource
 from app.models.donnees import Fonction, ModaliteEnquete, VariableEnquete
 from app.models.enquetes import Enquete
+from app.services.conversion import sans_caracteres_nuls
 
 
 def lister_variables(db: Session, enquete_id: int) -> list:
@@ -26,6 +28,7 @@ def enregistrer_variables(db: Session, enquete: Enquete, variables_source: list)
     existantes = {v.nom_source: v for v in lister_variables(db, enquete.id)}
     nouvelles, recues = [], set()
     for decrite in variables_source:
+        decrite = VariableSource(**sans_caracteres_nuls(vars(decrite)))
         recues.add(decrite.nom)
         variable = existantes.get(decrite.nom)
         if not variable:
