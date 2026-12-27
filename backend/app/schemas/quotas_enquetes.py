@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from app.schemas.enquetes import Texte
+from app.schemas.enquetes import ModaliteOut, Texte
 
 
 class QuotaIn(BaseModel):
@@ -35,6 +35,14 @@ class ObjectifOut(BaseModel):
     taux: Optional[float]
 
 
+class VariableDeQuota(BaseModel):
+    nom_source: str
+    libelle: str
+    type: str
+    operateurs: list[str]
+    modalites: list[ModaliteOut]
+
+
 class QuotaOut(BaseModel):
     id: int
     description: str
@@ -42,6 +50,10 @@ class QuotaOut(BaseModel):
     est_actif: bool
     createur_id: Optional[int]
     signalements: list[str]
+    # La condition en français.
+    condition: str
+    # La personne connectée peut le changer ou le désactiver.
+    modifiable: bool
     # Sur les soumissions que le membre connecté peut voir.
     realises: int
     a_evaluer: int

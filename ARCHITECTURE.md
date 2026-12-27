@@ -419,5 +419,10 @@ Un quota est un objectif sur toute l'enquête (ex. « 200 femmes interrogées pa
 - Un objectif est supprimé par qui peut le fixer.
 - Chacun voit les quotas, avec le comptage des soumissions qu'il peut voir, ses objectifs et ceux de ses équipes. L'admin ne voit rien.
 
+### Affichage
+- Chaque quota porte `condition`, la condition en français (« Sexe : Femme et Âge : 60 ou plus »), et `modifiable`, pour la personne connectée.
+- `GET /{enquete_id}/quotas/variables` (`gerer_quotas`, sans `gerer_regles`) : les questions sur lesquelles écrire une condition (ni disparues ni répétées), avec type, opérateurs permis et réponses possibles.
+- Page Quotas : l'avancement général est rapporté à son propre objectif s'il existe ; sinon on ne montre que les nombres de fiches valides et à évaluer, sans pourcentage. L'interface crée des conditions sur un seul groupe (« toutes » ou « au moins une ») ; les groupes imbriqués créés par l'API s'affichent.
+
 ### Soumissions par jour
 Une route donne le nombre de soumissions par jour d'entretien (sinon jour du début) et par validité, sur ce que le membre peut voir. Celles sans date sont données à part. Le jour d'une décision ne compte jamais.

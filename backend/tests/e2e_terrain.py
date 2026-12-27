@@ -7,6 +7,7 @@ placés autour de la semaine en cours ; frontend/e2e/outils.ts fait le même cal
 - « Enquête Close » : terminée. « Enquête Vide » : sans aucune fiche.
 - « Enquête Énorme » : plus de fiches que la carte n'en montre.
 - « Enquête Équipe » : les tests y changent l'équipe.
+- « Enquête Quotas » : les tests y créent des quotas et des objectifs.
 """
 
 from datetime import datetime, time, timedelta, timezone
@@ -19,6 +20,7 @@ from app.models.donnees import (
     EtatSynchro, ModaliteEnquete, OrigineSynchro, Soumission, Synchro, VariableEnquete,
 )
 from app.models.enquetes import TOUS_LES_DROITS, StatutEnquete
+from app.models.quotas_enquetes import ObjectifQuota, QuotaEnquete
 from app.services.controles import recalculer
 from tests import fabriques
 
@@ -197,12 +199,39 @@ def _equipe(db, lundi):
     recalculer(db, objet.id)
 
 
+def _quotas(db, lundi):
+    """Les tests y créent des quotas et des objectifs."""
+    objet = _enquete(db, "Enquête Quotas", [
+        ("Chef d'équipe", ["gerer_quotas"]),
+        ("Enquêteur", ["collecter"]),
+    ])
+    directrice = fabriques.membre(db, objet, "q.directrice", 1)
+    chef = fabriques.membre(db, objet, "q.chef", 2, directrice)
+    agent = fabriques.membre(db, objet, "q.agent", 3, chef, code_agent="030")
+    _variables(db, objet, [])
+    for n in range(3):
+        _fiche(db, objet, f"q-{n}", agent, lundi, 9 + n)
+    db.commit()
+    recalculer(db, objet.id)
+    quota = QuotaEnquete(
+        enquete_id=objet.id, description="Femmes fictives", createur_id=directrice.id,
+        definition={"combinator": "and", "rules": [
+            {"field": "SEXE", "operator": "equals", "value": "2"},
+        ]},
+    )
+    db.add(quota)
+    db.flush()
+    db.add(ObjectifQuota(enquete_id=objet.id, quota_id=quota.id, membre_id=chef.id, cible=2))
+    db.commit()
+
+
 def remplir(db):
     lundi = _lundi_dernier()
     _terrain(db, lundi)
     _decisions(db, lundi)
     _close(db, lundi)
     _equipe(db, lundi)
+    _quotas(db, lundi)
     _enorme(db, lundi)
     vide = _enquete(db, "Enquête Vide", [("Enquêteur", ["collecter"])])
     fabriques.membre(db, vide, "v.directrice", 1)
