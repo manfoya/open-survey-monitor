@@ -1,12 +1,13 @@
 # backend/app/schemas/enquetes.py
 
+from datetime import datetime
 from typing import Annotated, Any, Optional
 from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.security import verifier_mot_de_passe
-from app.models.donnees import Fonction, StatutSoumission
+from app.models.donnees import EtatSynchro, Fonction, OrigineSynchro, StatutSoumission
 from app.models.enquetes import FUSEAU_PAR_DEFAUT, Droit, StatutEnquete, TypeSource
 
 Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -68,6 +69,7 @@ class EnqueteOut(BaseModel):
     statut: StatutEnquete
     fuseau_horaire: str
     type_source: TypeSource
+    synchro_intervalle_minutes: Optional[int]
 
 
 class EnqueteAdminOut(EnqueteOut):
@@ -197,3 +199,28 @@ class VariableUpdate(BaseModel):
         if len(toutes) != len(set(toutes)):
             raise ValueError("Une valeur ne peut désigner qu'un seul statut.")
         return {statut.value: liste for statut, liste in valeurs.items()}
+
+
+class SynchroOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    origine: OrigineSynchro
+    etat: EtatSynchro
+    demandee_le: datetime
+    debut: Optional[datetime]
+    fin: Optional[datetime]
+    lues: int
+    ajoutees: int
+    modifiees: int
+    supprimees: int
+    statuts_non_declares: int
+    codes_inconnus: int
+    dates_illisibles: int
+    gps_illisibles: int
+    erreur: Optional[str]
+
+
+class Planification(BaseModel):
+    # None désactive la planification.
+    intervalle_minutes: Optional[int] = Field(ge=15, le=525600)

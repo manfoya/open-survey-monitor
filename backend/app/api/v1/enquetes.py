@@ -12,12 +12,13 @@ from app.models.enquetes import Droit, Enquete, Membre
 from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, ImportOut, VariableOut, VariableUpdate, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
 from app.services import variables as variables_enquete
 from app.services.soumissions import reconvertir
+from app.services.synchro import demander, dernieres_synchros
 
 router = APIRouter()
 
@@ -194,3 +195,33 @@ def regler_variable(
     reconvertir(db, membre.enquete)
     db.commit()
     return variable
+
+
+@router.post("/{enquete_id}/synchros", response_model=SynchroOut, status_code=201)
+def lancer_synchro(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    """Crée une demande, traitée par le processus de synchro."""
+    synchro = demander(db, membre.enquete, membre.user_id)
+    db.commit()
+    return synchro
+
+
+@router.get("/{enquete_id}/synchros", response_model=List[SynchroOut])
+def lister_synchros(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    return dernieres_synchros(db, membre.enquete_id)
+
+
+@router.put("/{enquete_id}/planification", response_model=EnqueteOut)
+def planifier_synchro(
+    donnees: Planification,
+    membre: Membre = Depends(responsable_des_regles),
+    db: Session = Depends(get_db),
+):
+    enquete = membre.enquete
+    regles.verifier_modifiable(enquete)
+    enquete.synchro_intervalle_minutes = donnees.intervalle_minutes
+    db.commit()
+    return enquete

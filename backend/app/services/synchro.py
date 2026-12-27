@@ -3,12 +3,14 @@
 
 import json
 from collections import Counter
+from datetime import timedelta
 
+from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
-from app.models.donnees import EtatSynchro, Soumission, Synchro
+from app.models.donnees import EtatSynchro, OrigineSynchro, Soumission, Synchro
 from app.models.enquetes import Enquete, Membre, StatutEnquete
 from app.services.conversion import convertir
 from app.services.enquetes import verrouiller_enquete
@@ -123,3 +125,79 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
         "codes_inconnus", "dates_illisibles", "gps_illisibles",
     ]:
         setattr(synchro, nom, compteurs[nom])
+
+
+ETATS_ACTIFS = [EtatSynchro.en_attente, EtatSynchro.en_cours]
+
+
+def _synchro_active(db: Session, enquete_id: int) -> bool:
+    return db.query(Synchro.id).filter(
+        Synchro.enquete_id == enquete_id, Synchro.etat.in_(ETATS_ACTIFS)
+    ).first() is not None
+
+
+def demander(db: Session, enquete: Enquete, user_id: int) -> Synchro:
+    """Le bouton. L'appelant doit avoir verrouillé l'enquête."""
+    if enquete.statut != StatutEnquete.active:
+        raise HTTPException(status_code=409, detail="Seule une enquête active est synchronisée.")
+    if _synchro_active(db, enquete.id):
+        raise HTTPException(status_code=409, detail="Une synchro est déjà en attente ou en cours.")
+    synchro = Synchro(enquete_id=enquete.id, origine=OrigineSynchro.manuelle, demandee_par=user_id)
+    db.add(synchro)
+    db.flush()
+    return synchro
+
+
+def dernieres_synchros(db: Session, enquete_id: int, limite: int = 50) -> list:
+    return (
+        db.query(Synchro).filter(Synchro.enquete_id == enquete_id)
+        .order_by(Synchro.id.desc()).limit(limite).all()
+    )
+
+
+def planifier(db: Session):
+    """Crée les demandes dues, comptées depuis la dernière demande quelle qu'elle soit."""
+    ids = [
+        ligne.id for ligne in db.query(Enquete.id).filter(
+            Enquete.statut == StatutEnquete.active,
+            Enquete.synchro_intervalle_minutes.isnot(None),
+        ).order_by(Enquete.id)
+    ]
+    for enquete_id in ids:
+        enquete = verrouiller_enquete(db, enquete_id)
+        intervalle = enquete.synchro_intervalle_minutes
+        if (
+            enquete.statut == StatutEnquete.active and intervalle
+            and not _synchro_active(db, enquete_id)
+            and not db.query(Synchro.id).filter(
+                Synchro.enquete_id == enquete_id,
+                Synchro.demandee_le > func.now() - timedelta(minutes=intervalle),
+            ).first()
+        ):
+            db.add(Synchro(enquete_id=enquete_id, origine=OrigineSynchro.planifiee))
+        db.commit()
+
+
+def prendre_en_charge(db: Session):
+    """Passe la plus ancienne demande à en_cours et renvoie son identifiant."""
+    synchro = (
+        db.query(Synchro).filter(Synchro.etat == EtatSynchro.en_attente)
+        .order_by(Synchro.id).with_for_update(skip_locked=True).first()
+    )
+    if not synchro:
+        db.rollback()
+        return None
+    synchro.etat = EtatSynchro.en_cours
+    synchro.debut = func.clock_timestamp()
+    db.commit()
+    return synchro.id
+
+
+def marquer_interrompues(db: Session):
+    """Au démarrage du processus : ce qui était en cours ne reprendra pas."""
+    db.query(Synchro).filter(Synchro.etat == EtatSynchro.en_cours).update({
+        Synchro.etat: EtatSynchro.echec,
+        Synchro.fin: func.now(),
+        Synchro.erreur: "Synchro interrompue par le redémarrage du processus.",
+    }, synchronize_session=False)
+    db.commit()
