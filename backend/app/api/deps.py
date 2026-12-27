@@ -1,12 +1,14 @@
 # backend/app/api/deps.py
 
+import hmac
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import SECRET_KEY, ALGORITHM
+from app.core.security import SECRET_KEY, ALGORITHM, empreinte_mot_de_passe
 from app.models.users import User
 from app.schemas.token import TokenData
 
@@ -33,6 +35,11 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         
     user = db.query(User).filter(User.username == token_data.username).first()
     if user is None or not user.est_actif:
+        raise credentials_exception
+    # Jeton émis avant le dernier changement de mot de passe.
+    if not hmac.compare_digest(
+        str(payload.get("pwd", "")), empreinte_mot_de_passe(user.password_hash)
+    ):
         raise credentials_exception
     return user
 

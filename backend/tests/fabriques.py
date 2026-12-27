@@ -18,7 +18,7 @@ def compte(db, username, **champs):
 
 
 def entetes(user):
-    return {"Authorization": f"Bearer {create_access_token(user.username)}"}
+    return {"Authorization": f"Bearer {create_access_token(user.username, user.password_hash)}"}
 
 
 def admin(db, username="admin.fictif"):

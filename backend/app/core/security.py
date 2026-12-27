@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Union, Optional
 from jose import jwt
 from passlib.context import CryptContext
+import hashlib
+import hmac
 import os
 import dotenv
 
@@ -58,7 +60,16 @@ def get_password_hash(password: str) -> str:
     """
     return pwd_context.hash(password)
 
-def create_access_token(subject: Union[str, Any], expires_delta: Optional[timedelta] = None) -> str:
+def empreinte_mot_de_passe(password_hash: str) -> str:
+    """
+    Placée dans le jeton : elle change avec le mot de passe, ce qui invalide les
+    jetons déjà émis. Le HMAC ne permet pas de retrouver le hash.
+    """
+    return hmac.new(SECRET_KEY.encode(), password_hash.encode(), hashlib.sha256).hexdigest()[:32]
+
+def create_access_token(
+    subject: Union[str, Any], password_hash: str, expires_delta: Optional[timedelta] = None
+) -> str:
     """
     Génère le jeton JWT (JSON Web Token).
     C'est le "badge d'accès" temporaire que le Frontend enverra à chaque requête.
@@ -69,7 +80,7 @@ def create_access_token(subject: Union[str, Any], expires_delta: Optional[timede
         expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     
     # "sub" (Subject) est un champ standard JWT pour dire "à qui appartient ce token"
-    to_encode = {"exp": expire, "sub": str(subject)}
+    to_encode = {"exp": expire, "sub": str(subject), "pwd": empreinte_mot_de_passe(password_hash)}
     
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
