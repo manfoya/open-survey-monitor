@@ -15,9 +15,10 @@ from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
-    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut,
+    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut, SynchroOut,
 )
 from app.services import enquetes as regles
+from app.services.synchro import dernieres_synchros
 from app.services.variables import enregistrer_variables
 
 router = APIRouter()
@@ -207,3 +208,10 @@ def importer_variables(enquete_id: int, db: Session = Depends(get_db)):
     resume = enregistrer_variables(db, enquete, variables)
     db.commit()
     return resume
+
+
+@router.get("/enquetes/{enquete_id}/synchros", response_model=List[SynchroOut])
+def lister_synchros(enquete_id: int, db: Session = Depends(get_db)):
+    """L'état des synchros, jamais les soumissions."""
+    lire_enquete(enquete_id, db)
+    return dernieres_synchros(db, enquete_id)
