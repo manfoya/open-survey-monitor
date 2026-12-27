@@ -295,6 +295,7 @@ Un quota est un objectif sur toute l'enquête (ex. « 200 femmes interrogées pa
 ### Comptage
 - Seulement les soumissions de validité `valide`, comptées à la demande, sans compteur stocké. Le nombre de soumissions `a_evaluer` qui compteraient est donné à part.
 - L'objectif d'un membre cumule ses soumissions et celles de toutes les personnes placées sous lui, membres retirés compris. Tout membre peut avoir un objectif.
+- L'objectif du responsable principal en place compte toute l'enquête, y compris les soumissions sans membre et celles d'un ancien responsable et de ses anciens subordonnés.
 - Un dépassement est montré tel quel.
 
 ### Droits
