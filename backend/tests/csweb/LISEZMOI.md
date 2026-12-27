@@ -18,7 +18,7 @@ Ils utilisent des réponses enregistrées (`tests/exemples/csweb_reponses.json`)
 Pour les refaire : `python -m tests.csweb.enregistrer` depuis `backend`.
 
 Les fiches fictives (`tests/csweb_fictif.py`) sont écrites d'après le code officiel
-de CSPro, pas saisies avec CSEntry : voir « à faire » dans `AGENTS.md`.
+de CSPro, pas saisies avec CSEntry : essai réel encore à faire.
 
 `tests/exemples/Household.dcf` vient de github.com/csprousers/examples
 (« 1 - Data Entry/CAPI Census »).

@@ -9,7 +9,7 @@ npm run type-check
 npm run lint
 npm run build
 npm start            # la version construite
-npm run test:e2e     # navigateur ; voir AGENTS.md
+npm run test:e2e     # navigateur
 ```
 
 Seul le serveur Next appelle l'API : le jeton est dans un cookie `httpOnly`, envoyé
