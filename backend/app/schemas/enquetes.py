@@ -108,3 +108,34 @@ class MoiOut(BaseModel):
     niveau: NiveauOut
     chef_id: Optional[int]
     code_agent: Optional[str]
+
+
+def _code_vide_est_absent(valeur):
+    return (valeur.strip() or None) if valeur is not None else None
+
+
+class MembreCreate(BaseModel):
+    username: Texte
+    niveau_id: int
+    chef_id: Optional[int] = None
+    code_agent: Optional[str] = None
+
+    _code = field_validator("code_agent")(_code_vide_est_absent)
+
+
+class MembreUpdate(BaseModel):
+    niveau_id: Optional[int] = None
+    chef_id: Optional[int] = None
+    code_agent: Optional[str] = None
+
+    _code = field_validator("code_agent")(_code_vide_est_absent)
+
+
+class MembreOut(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    est_actif: bool
+    niveau_id: int
+    chef_id: Optional[int]
+    code_agent: Optional[str]

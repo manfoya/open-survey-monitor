@@ -5,11 +5,14 @@ from typing import List
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps_enquetes import exiger_responsable, get_membre, get_non_admin
+from app.api.deps_enquetes import exiger_droit, exiger_responsable, get_membre, get_non_admin
 from app.core.database import get_db
-from app.models.enquetes import Enquete, Membre
+from app.models.enquetes import Droit, Enquete, Membre
 from app.models.users import User
-from app.schemas.enquetes import EnqueteOut, MoiOut, NiveauCreate, NiveauOut, NiveauUpdate
+from app.schemas.enquetes import (
+    EnqueteOut, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    NiveauCreate, NiveauOut, NiveauUpdate,
+)
 from app.services import enquetes as regles
 
 router = APIRouter()
@@ -78,4 +81,63 @@ def supprimer_niveau(
 ):
     niveau = regles.lire_niveau(db, membre.enquete_id, niveau_id)
     regles.supprimer_niveau(db, membre.enquete, niveau)
+    db.commit()
+
+
+gestionnaire = exiger_droit(Droit.gerer_membres)
+
+
+def _sortie(membre: Membre) -> MembreOut:
+    return MembreOut(
+        id=membre.id,
+        user_id=membre.user_id,
+        username=membre.user.username,
+        est_actif=membre.user.est_actif,
+        niveau_id=membre.niveau_id,
+        chef_id=membre.chef_id,
+        code_agent=membre.code_agent,
+    )
+
+
+@router.get("/{enquete_id}/membres", response_model=List[MembreOut])
+def lister_membres(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
+    """Soi-même et les personnes placées sous soi."""
+    return [_sortie(m) for m in regles.membres_visibles(db, membre)]
+
+
+@router.post("/{enquete_id}/membres", response_model=MembreOut, status_code=201)
+def ajouter_membre(
+    donnees: MembreCreate,
+    acteur: Membre = Depends(gestionnaire),
+    db: Session = Depends(get_db),
+):
+    nouveau = regles.ajouter_membre(db, acteur.enquete, acteur, **donnees.model_dump())
+    db.commit()
+    return _sortie(nouveau)
+
+
+@router.patch("/{enquete_id}/membres/{membre_id}", response_model=MembreOut)
+def modifier_membre(
+    membre_id: int,
+    donnees: MembreUpdate,
+    acteur: Membre = Depends(gestionnaire),
+    db: Session = Depends(get_db),
+):
+    cible = regles.lire_subordonne(db, acteur, membre_id)
+    regles.modifier_membre(
+        db, acteur.enquete, acteur, cible, donnees.model_dump(exclude_unset=True)
+    )
+    db.commit()
+    return _sortie(cible)
+
+
+@router.delete("/{enquete_id}/membres/{membre_id}", status_code=204)
+def retirer_membre(
+    membre_id: int,
+    acteur: Membre = Depends(gestionnaire),
+    db: Session = Depends(get_db),
+):
+    """Marque le membre comme retiré : sa ligne est conservée."""
+    cible = regles.lire_subordonne(db, acteur, membre_id)
+    regles.retirer_membre(db, acteur.enquete, cible)
     db.commit()
