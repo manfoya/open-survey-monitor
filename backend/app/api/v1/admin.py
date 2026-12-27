@@ -7,13 +7,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.secret_source import chiffrer
 from app.core.security import get_password_hash
 from app.models.enquetes import Enquete
 from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
-    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn,
+    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut,
 )
 from app.services import enquetes as regles
 
@@ -147,3 +148,30 @@ def nommer_responsable(enquete_id: int, donnees: ResponsableIn, db: Session = De
     regles.nommer_responsable(db, enquete, donnees.username)
     db.commit()
     return _detail(db, enquete)
+
+
+def _source(enquete: Enquete) -> SourceOut:
+    return SourceOut(
+        type_source=enquete.type_source,
+        config=enquete.config_source,
+        secret_defini=enquete.secret_source is not None,
+    )
+
+
+@router.get("/enquetes/{enquete_id}/source", response_model=SourceOut)
+def lire_source(enquete_id: int, db: Session = Depends(get_db)):
+    enquete = db.query(Enquete).filter(Enquete.id == enquete_id).first()
+    if not enquete:
+        raise HTTPException(status_code=404, detail="Enquête introuvable")
+    return _source(enquete)
+
+
+@router.put("/enquetes/{enquete_id}/source", response_model=SourceOut)
+def regler_source(enquete_id: int, donnees: SourceIn, db: Session = Depends(get_db)):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    regles.verifier_modifiable(enquete)
+    enquete.config_source = donnees.config
+    if donnees.secret is not None:
+        enquete.secret_source = chiffrer(donnees.secret) if donnees.secret else None
+    db.commit()
+    return _source(enquete)

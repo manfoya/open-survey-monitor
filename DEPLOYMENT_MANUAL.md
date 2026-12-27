@@ -51,7 +51,7 @@ alembic upgrade head
 python scripts/initial_data.py
 ```
 
-> **Important** : `scripts/initial_data.py` doit être lancé **avant** `uvicorn` (section 5). Il crée le premier compte, un admin, à partir de `FIRST_USER_USERNAME` et `FIRST_USER_PASSWORD` : renseignez-les dans `.env`, avec `SECRET_KEY` (32 caractères minimum, `openssl rand -hex 32`). `uvicorn` ne crée aucun compte : sans cette étape, personne ne peut se connecter.
+> **Important** : `scripts/initial_data.py` doit être lancé **avant** `uvicorn` (section 5). Il crée le premier compte, un admin, à partir de `FIRST_USER_USERNAME` et `FIRST_USER_PASSWORD` : renseignez-les dans `.env`, avec `SECRET_KEY` et `SOURCE_SECRET_KEY` (deux valeurs différentes, 32 caractères minimum, `openssl rand -hex 32`). `uvicorn` ne crée aucun compte : sans cette étape, personne ne peut se connecter.
 
 ## 4. Installation du Frontend (Next.js)
 
