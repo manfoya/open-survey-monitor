@@ -30,6 +30,8 @@ function ecrire(jour: string, options: Intl.DateTimeFormatOptions) {
 
 export const jourLong = (jour: string) =>
   ecrire(jour, { weekday: "long", day: "numeric", month: "short" });
+export const jourAnnee = (jour: string) =>
+  ecrire(jour, { day: "numeric", month: "long", year: "numeric" });
 export const jourCourt = (jour: string) => ecrire(jour, { weekday: "long", day: "numeric" });
 export const nomDuJour = (jour: string) => ecrire(jour, { weekday: "short" }).replace(".", "");
 

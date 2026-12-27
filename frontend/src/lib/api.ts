@@ -9,6 +9,8 @@ export class ErreurApi extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Le « detail » du serveur, quand il dit plus qu'un message. */
+    public detail?: unknown,
   ) {
     super(message);
     this.name = "ErreurApi";
@@ -56,7 +58,7 @@ export async function api<T>(chemin: string, { method = "GET", corps }: Options 
   if (reponse.status === 401) redirect("/deconnexion?motif=session");
   if (!reponse.ok) {
     const contenu = await reponse.json().catch(() => ({}));
-    throw new ErreurApi(reponse.status, messageDErreur(contenu.detail));
+    throw new ErreurApi(reponse.status, messageDErreur(contenu.detail), contenu.detail);
   }
   return reponse.status === 204 ? (undefined as T) : reponse.json();
 }

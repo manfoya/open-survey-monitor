@@ -295,3 +295,28 @@ class DemandeSynchro(BaseModel):
 class Planification(BaseModel):
     # None désactive la planification.
     intervalle_minutes: Optional[int] = Field(ge=15, le=525600)
+
+
+class ZoneDeMembre(BaseModel):
+    id: int
+    nom: str
+
+
+class MembreEquipe(BaseModel):
+    id: int
+    username: str
+    est_actif: bool
+    niveau_id: int
+    chef_id: Optional[int]
+    # Vide si le chef n'est pas visible.
+    chef: Optional[str]
+    code_agent: Optional[str]
+    # Celles qui s'appliquent aujourd'hui, héritées d'un chef comprises.
+    zones: list[ZoneDeMembre]
+    # Ses fiches non supprimées, sans celles de son équipe.
+    fiches: int
+
+
+class Recalcul(BaseModel):
+    # Les fiches dont les contrôles sont recalculés par un changement de réglage.
+    fiches: int

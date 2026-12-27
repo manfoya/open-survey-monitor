@@ -5,6 +5,8 @@ sous soi ; le niveau 1 agit sur tous, lui compris.
 L'appelant doit avoir verrouillé l'enquête avant toute écriture.
 """
 
+from collections import defaultdict
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -28,6 +30,22 @@ def _sous(db: Session, acteur: Membre) -> set:
 
 def lister_zones(db: Session, enquete_id: int) -> list:
     return db.query(ZoneEnquete).filter_by(enquete_id=enquete_id).order_by(ZoneEnquete.id).all()
+
+
+def decrire_zones(db: Session, acteur: Membre) -> list:
+    """Les zones, avec ce que la personne peut en faire : l'écriture le revérifie."""
+    affectes = defaultdict(set)
+    for ligne in db.query(AffectationZone).filter_by(enquete_id=acteur.enquete_id):
+        affectes[ligne.zone_id].add(ligne.membre_id)
+    sous = _sous(db, acteur)
+    return [
+        {
+            "id": z.id, "nom": z.nom, "latitude": z.latitude, "longitude": z.longitude,
+            "rayon_metres": z.rayon_metres,
+            "modifiable": affectes[z.id] <= sous, "utilisee": bool(affectes[z.id]),
+        }
+        for z in lister_zones(db, acteur.enquete_id)
+    ]
 
 
 def _lire_zone(db: Session, enquete_id: int, zone_id: int) -> ZoneEnquete:

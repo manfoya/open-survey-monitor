@@ -102,6 +102,13 @@ class ZoneOut(ZoneIn):
     id: int
 
 
+class ZoneListeOut(ZoneOut):
+    # Aucune affectation à une personne qui n'est pas placée sous soi.
+    modifiable: bool
+    # Une zone qui a des affectations ne se supprime pas.
+    utilisee: bool
+
+
 class AffectationIn(BaseModel):
     zone_id: int
     membre_id: int

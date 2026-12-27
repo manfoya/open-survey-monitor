@@ -1,8 +1,9 @@
 # backend/app/services/tableaux.py
-"""Ce que les pages affichent sur les fiches visibles : agents par jour et carte."""
+"""Ce que les pages affichent : agents par jour, carte et équipe."""
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import func
@@ -13,7 +14,7 @@ from app.models.donnees import Soumission, Validite
 from app.models.enquetes import Droit, Membre, Niveau
 from app.models.users import User
 from app.services.controles import Zonage
-from app.services.enquetes import descendants
+from app.services.enquetes import descendants, membres_visibles
 from app.services.evaluations import (
     EtatFiche, Filtres, condition_etat, etat_de, filtrees, jour_sql, noms_des_membres,
 )
@@ -129,6 +130,42 @@ def agents(db: Session, moi: Membre) -> list:
         if m.id in visibles and (m.retire_le is None or m.id in avec_fiches)
     ]
     return sorted(liste, key=lambda a: a["agent"])
+
+
+def equipe(db: Session, moi: Membre) -> list:
+    """Moi et les personnes placées sous moi, avec leur zone du jour et leurs fiches."""
+    membres = membres_visibles(db, moi)
+    noms = {m.id: m.user.username for m in membres}
+    fiches = dict(
+        db.query(Soumission.membre_id, func.count())
+        .filter(
+            Soumission.enquete_id == moi.enquete_id,
+            Soumission.supprimee_le.is_(None),
+            Soumission.membre_id.in_(noms),
+        )
+        .group_by(Soumission.membre_id).all()
+    )
+    zonage = Zonage(db, moi.enquete_id)
+    jour = datetime.now(ZoneInfo(moi.enquete.fuseau_horaire)).date()
+    return [
+        {
+            "id": m.id, "username": noms[m.id], "est_actif": m.user.est_actif,
+            "niveau_id": m.niveau_id, "chef_id": m.chef_id, "chef": noms.get(m.chef_id),
+            "code_agent": m.code_agent,
+            "zones": [
+                {"id": z.id, "nom": z.nom}
+                for z in sorted(zonage.zones(m.id, jour), key=lambda z: z.id)
+            ],
+            "fiches": fiches.get(m.id, 0),
+        }
+        for m in sorted(membres, key=lambda m: (m.niveau.position, m.user.username))
+    ]
+
+
+def fiches_recalculees(db: Session, enquete_id: int) -> int:
+    return db.query(Soumission).filter(
+        Soumission.enquete_id == enquete_id, Soumission.supprimee_le.is_(None)
+    ).count()
 
 
 def zones_carte(db: Session, moi: Membre, du: date = None, au: date = None) -> list:

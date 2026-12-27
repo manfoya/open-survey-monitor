@@ -119,16 +119,24 @@ def test_level_cannot_drop_to_that_of_subordinates(db, base):
     assert reponse.status_code == 409
 
 
-@pytest.mark.parametrize("champs", [{"est_admin": True}, {"est_actif": False}, None],
-                         ids=["admin", "inactif", "inconnu"])
+@pytest.mark.parametrize("champs", [{"est_admin": True}, {"est_actif": False}],
+                         ids=["admin", "inactif"])
 def test_unusable_accounts_give_the_same_answer(db, base, champs):
-    if champs is not None:
-        compte(db, "cible", **champs)
+    compte(db, "cible", **champs)
 
     reponse = ajouter(db, base, username="cible")
 
     assert reponse.status_code == 400
     assert reponse.json()["detail"] == "Compte introuvable ou non autorisé."
+
+
+def test_unknown_account_says_to_ask_the_admin(db, base):
+    reponse = ajouter(db, base, username="personne")
+
+    assert reponse.status_code == 400
+    assert reponse.json()["detail"] == (
+        "Aucun compte avec cet identifiant. Demandez à l'administrateur de le créer."
+    )
 
 
 def test_same_person_cannot_be_added_twice(db, base):
