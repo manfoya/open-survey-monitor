@@ -9,13 +9,15 @@ from app.api.deps_enquetes import exiger_droit, exiger_responsable, get_membre, 
 from app.connecteurs import creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.models.enquetes import Droit, Enquete, Membre
+from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, ImportOut, VariableOut, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, VariableUpdate, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
 from app.services import variables as variables_enquete
+from app.services.soumissions import reconvertir
 
 router = APIRouter()
 
@@ -173,3 +175,22 @@ def importer_variables(
     resume = variables_enquete.enregistrer_variables(db, enquete, variables)
     db.commit()
     return resume
+
+
+@router.patch("/{enquete_id}/variables/{variable_id}", response_model=VariableOut)
+def regler_variable(
+    variable_id: int,
+    donnees: VariableUpdate,
+    membre: Membre = Depends(responsable_des_regles),
+    db: Session = Depends(get_db),
+):
+    regles.verifier_modifiable(membre.enquete)
+    variable = db.query(VariableEnquete).filter_by(
+        id=variable_id, enquete_id=membre.enquete_id
+    ).first()
+    if not variable:
+        raise HTTPException(status_code=404, detail="Variable introuvable")
+    variables_enquete.regler_variable(db, variable, donnees.model_dump(exclude_unset=True))
+    reconvertir(db, membre.enquete)
+    db.commit()
+    return variable

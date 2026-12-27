@@ -14,6 +14,7 @@ from app.models.enquetes import (
     NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
 )
 from app.models.users import User
+from app.services.soumissions import rattacher
 
 TRANSITIONS = {
     StatutEnquete.preparation: {StatutEnquete.active, StatutEnquete.terminee},
@@ -330,7 +331,7 @@ def ajouter_membre(
     membre.chef_id = chef_id
     membre.code_agent = code_agent
     membre.retire_le = None
-    db.flush()
+    rattacher(db, enquete.id)
     return membre
 
 
@@ -357,7 +358,7 @@ def modifier_membre(
     membre.niveau_id = niveau.id
     membre.chef_id = chef_id
     membre.code_agent = code_agent
-    db.flush()
+    rattacher(db, enquete.id)
 
 
 def retirer_membre(db: Session, enquete: Enquete, membre: Membre):
