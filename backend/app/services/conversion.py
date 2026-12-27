@@ -7,7 +7,7 @@ variable. Une valeur illisible devient vide : rien n'est deviné.
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -62,6 +62,20 @@ def lire_heure(texte: str) -> Optional[time]:
         return None
 
 
+# Choisi par le responsable : secondes depuis 1970, en UTC. Jamais deviné.
+FORMAT_UNIX = "unix"
+SECONDES = re.compile(r"\d+(\.\d+)?")
+
+
+def _lire_unix(texte: str, fuseau: ZoneInfo) -> Optional[datetime]:
+    if not SECONDES.fullmatch(texte):
+        return None
+    try:
+        return datetime.fromtimestamp(float(texte), timezone.utc).astimezone(fuseau)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
 def _lire_iso(texte: str, fuseau: ZoneInfo) -> Optional[datetime]:
     if not HORODATAGE_ISO.fullmatch(texte):
         return None
@@ -90,6 +104,8 @@ def lire_moment(
     texte: str, format_date: Optional[str], fuseau: ZoneInfo, jour: Optional[date]
 ) -> Optional[datetime]:
     """Début ou fin. Une heure seule prend le jour de l'entretien, s'il est connu."""
+    if format_date == FORMAT_UNIX:
+        return _lire_unix(texte, fuseau)
     if format_date:
         try:
             moment = datetime.strptime(texte, format_date)
@@ -140,10 +156,15 @@ def convertir(reponses: dict, variables: list, fuseau: str) -> Conversion:
         return valeur
 
     jour = lire("date", lire_date)
+    debut = lire("debut", lire_moment, jour)
+    fin = lire("fin", lire_moment, jour)
+    # Sans variable de date, le jour de l'entretien est celui du début.
+    if "date" not in par_fonction and debut:
+        jour = debut.astimezone(zone).date()
     colonnes = {
         "date_entretien": jour,
-        "debut": lire("debut", lire_moment, jour),
-        "fin": lire("fin", lire_moment, jour),
+        "debut": debut,
+        "fin": fin,
         "code_agent": brut("agent"),
         "statut": "complet",
         "latitude": None,
