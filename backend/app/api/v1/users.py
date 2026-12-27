@@ -4,9 +4,10 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_ancien_user, get_current_user
 from app.core.database import get_db
 from app.core.security import get_password_hash
+from app.models.enquetes import Membre
 from app.models.users import User, RoleEnum
 from app.schemas.users import UserCreate, UserOut, UserUpdate
 from app.api.v1.pagination import (
@@ -40,7 +41,7 @@ def read_users_me(current_user: User = Depends(get_current_user)):
 def read_all_users(
     role: RoleEnum = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Retourne la liste complète des subordonnés (directs et indirects) de l'utilisateur courant.
@@ -50,7 +51,7 @@ def read_all_users(
     """
     if current_user.role == RoleEnum.directeur:
         # Le directeur voit tout le monde
-        query = db.query(User)
+        query = db.query(User).filter(User.role.isnot(None))
         if role:
             query = query.filter(User.role == role)
         return query.all()
@@ -70,7 +71,7 @@ def read_my_team(
     role: RoleEnum = None,
     pagination: PaginationParams = Depends(create_pagination_params),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Retourne la liste paginée des utilisateurs visibles.
@@ -87,7 +88,7 @@ def read_my_team(
     """
     if current_user.role == RoleEnum.directeur:
         # Le directeur peut paginer sur toute la base
-        query = db.query(User)
+        query = db.query(User).filter(User.role.isnot(None))
         
         if role:
             query = query.filter(User.role == role)
@@ -114,7 +115,7 @@ def read_my_team(
 def read_user_by_code(
     cspro_code: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Cherche un utilisateur par son code (ex: AG005).
@@ -122,7 +123,7 @@ def read_user_by_code(
     """
     # 1. On cherche si le code existe
     target_user = db.query(User).filter(User.cspro_code == cspro_code).first()
-    if not target_user:
+    if not target_user or target_user.role is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable avec ce code.")
 
     # 2. Si je suis Directeur, c'est feu vert & Open Bar
@@ -149,7 +150,7 @@ def read_user_by_code(
 def read_user_by_id(
     user_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Cherche un utilisateur par son id (ex: AG005).
@@ -163,7 +164,7 @@ def read_user_by_id(
     
     user_id = int(user_id)
     target_user = db.query(User).filter(User.id == user_id).first()
-    if not target_user:
+    if not target_user or target_user.role is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable avec ce ID.")
 
     # 2. Si je suis Directeur, c'est feu vert & Open Bar
@@ -192,7 +193,7 @@ def read_user_by_id(
 def create_user_shell(
     user_in: UserCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Le Directeur crée les 'comptes/profils' (Codes CSPro).
@@ -217,7 +218,7 @@ def create_user_shell(
         chef = db.query(User).filter(User.id == user_in.chef_id).first()
         
         # 1. Est-ce que le chef existe ?
-        if not chef:
+        if not chef or chef.role is None:
             raise HTTPException(status_code=400, detail=f"Le chef avec l'ID {user_in.chef_id} n'existe pas.")
         
         # 2.Un agent doit être sous un contôleur
@@ -259,7 +260,7 @@ def update_user_assignment(
     user_id: int,
     user_update: UserUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Permet d'assigner un vrai nom et un vrai mot de passe à un code.
@@ -267,7 +268,7 @@ def update_user_assignment(
     """
     # On cherche l'utilisateur cible
     user_db = db.query(User).filter(User.id == user_id).first()
-    if not user_db:
+    if not user_db or user_db.role is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
     
     # Empêche l'utilisation d'un username déjà pris
@@ -298,7 +299,7 @@ def update_user_assignment(
              raise HTTPException(status_code=403, detail="Seul le Directeur peut réaffecter un agent à un autre chef.")
 
         nouveau_chef = db.query(User).filter(User.id == user_update.chef_id).first()
-        if not nouveau_chef:
+        if not nouveau_chef or nouveau_chef.role is None:
             raise HTTPException(status_code=400, detail="Le nouveau chef indiqué n'existe pas.")
 
         # On revérifie la hiérarchie stricte pour le nouveau chef
@@ -320,7 +321,7 @@ def update_user_assignment(
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_ancien_user)
 ):
     """
     Supprime définitivement un agent (Démission, Vol, Erreur).
@@ -329,8 +330,14 @@ def delete_user(
         raise HTTPException(status_code=403, detail="Seul le Directeur peut supprimer un utilisateur.")
 
     user_db = db.query(User).filter(User.id == user_id).first()
-    if not user_db:
+    if not user_db or user_db.role is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+    if db.query(Membre).filter(Membre.user_id == user_db.id).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Impossible de supprimer : ce compte participe à une enquête."
+        )
 
     # Protection : On ne peut pas supprimer un utilisateur qui a des subordonnés
     # (Sinon on casse la hiérarchie). Il faut d'abord supprimer/bouger les subordonnés.
