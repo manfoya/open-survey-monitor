@@ -1,11 +1,12 @@
 # backend/app/services/soumissions.py
-"""Colonnes des soumissions : conversion et rattachement aux membres."""
+"""Colonnes des soumissions : conversion, rattachement aux membres, puis contrôles."""
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.donnees import Soumission
 from app.models.enquetes import Enquete, Membre
+from app.services.controles import recalculer
 from app.services.conversion import convertir
 from app.services.variables import lister_variables
 
@@ -26,6 +27,7 @@ def rattacher(db: Session, enquete_id: int):
         .where(Soumission.enquete_id == enquete_id, Soumission.membre_id.is_distinct_from(detenteur))
         .values(membre_id=detenteur)
     )
+    recalculer(db, enquete_id)
 
 
 def reconvertir(db: Session, enquete: Enquete):
