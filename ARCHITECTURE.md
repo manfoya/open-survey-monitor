@@ -59,6 +59,8 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 | `envoyer_messages` | Envoie des messages dans l'enquête |
 | `exporter_fiches` | Exporte en Excel les fiches qu'il peut voir. Décoché par défaut |
 
+Un message du serveur nomme un droit comme l'interface (« Gérer les membres »), jamais par son nom technique.
+
 Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable principal ou l'admin qui coche les droits. **Exception** : seul le responsable principal accorde ou retire `exporter_fiches`. L'admin le voit, et ses autres changements passent s'il le laisse tel quel ; créer ou modifier un niveau en le changeant lui est refusé (403).
 
 ### Responsable principal
@@ -336,6 +338,8 @@ La semaine en cours (fuseau de l'enquête) et les précédentes, jamais les suiv
 ### Points de la carte
 `GET /{enquete_id}/soumissions/points`, avec les filtres des listes et `etat` (`valide`, `invalide`, `a_evaluer`, `partiel`, `refus` ou `statut_vide`) : pour chaque fiche non supprimée, identifiant, position, état, membre et agent, sans aucune réponse. Les fiches sans position sont dans une seconde liste, sans position. Chaque liste a 5 000 lignes au maximum, avec son indicateur de coupure (`coupe`, `sans_position_coupe`).
 
+Sur téléphone, les filtres de Fiches et de Carte sont repliés derrière un bouton « Filtres » qui dit combien sont actifs.
+
 ### Page Carte
 - Leaflet et le fond OpenStreetMap, avec la mention obligatoire. Le navigateur charge les images du fond directement chez OpenStreetMap, qui voit donc la région regardée, jamais les fiches. Sans le fond, la page marche.
 - Mêmes filtres que la liste des fiches, avec l'état. Les points sont regroupés quand ils se serrent ; les fiches sans position sont à part ; une liste coupée est annoncée.
@@ -356,7 +360,7 @@ Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris
 ### Export Excel
 `GET /{enquete_id}/soumissions/export.xlsx` (`exporter_fiches`), aussi sur une enquête terminée : une ligne par fiche visible et non supprimée, avec les filtres `membre_id`, `avec_equipe`, `du` et `au` des listes, et `etat` comme la carte.
 - Chaque export laisse une trace : qui, quand, quels filtres et combien de fiches, jamais le contenu. Pas de fichier si la trace ne s'enregistre pas. `GET /{enquete_id}/exports` la donne au niveau 1 seulement, les plus récents d'abord.
-- Colonnes : id, id_source, agent, code, zone, jour, début, fin, durée (en minutes), état, problèmes, décision, auteur, date, motif (la dernière décision), puis les variables importantes présentes dans la source, en libellé, sinon en valeur brute. Plusieurs réponses sont séparées par `; ` (les choix d'une même occurrence par `, `). Dates et heures dans le fuseau de l'enquête.
+- Colonnes : id, id_source, agent, code, zone, jour, début, fin, durée (en minutes), état, problèmes, décision, auteur, date, motif (la dernière décision), puis les variables importantes présentes dans la source, en libellé, sinon en valeur brute. Les états et décisions sont écrits en français. Plusieurs réponses sont séparées par `; ` (les choix d'une même occurrence par `, `). Dates et heures dans le fuseau de l'enquête.
 - Sans `voir_details_controles`, les problèmes et les motifs sont vides.
 - Tout est écrit comme du texte : ni formule, ni lien, ni nombre (`007` reste `007`). Un texte trop long pour une cellule est coupé et se termine par `[…coupé]`. Au-delà d'un million de fiches, l'export est refusé : filtrer la période.
 - Les fiches sont lues par lots, d'une même vue de la base, et écrites au fil de l'eau (XlsxWriter) dans un dossier temporaire réservé à l'application, envoyé par morceaux puis supprimé, même en cas d'erreur ou de connexion coupée. L'envoi ne commence qu'une fois le fichier complet.

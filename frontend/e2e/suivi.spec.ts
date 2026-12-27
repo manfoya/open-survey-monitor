@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "./base";
 import { fichesDe, lundiDernier, sansDefilementHorizontal, seConnecter, TAILLES } from "./outils";
 
 test("le tableau, la semaine précédente et les fiches d'une case", async ({ page, request }) => {

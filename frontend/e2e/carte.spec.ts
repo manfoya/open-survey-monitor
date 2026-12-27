@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 
+import { expect, test } from "./base";
 import {
   fichesDe,
   lundiDernier,
@@ -68,15 +69,20 @@ test("le lien d'une fiche mène à son point", async ({ page, request }) => {
   ).toBeVisible();
 });
 
-test("fond de carte absent : le reste marche", async ({ page, request }) => {
-  const { enqueteId, id } = await fichesDe(request, "t.directrice");
-  await fond(page, false);
-  await seConnecter(page, "t.directrice");
-  await page.goto(`/enquetes/${enqueteId}/carte?${laSemaine}&etat=invalide`);
-  await expect(page.getByRole("status").filter({ hasText: "fond de carte" })).toBeVisible();
-  await expect(page.getByText("Quartier Fictif")).toBeVisible();
-  await page.getByRole("button", { name: new RegExp(`^Fiche ${numero(id("t-loin"))}`) }).click();
-  await expect(page.getByRole("region", { name: "Fiche choisie" })).toBeVisible();
+test.describe(() => {
+  // Le fond est coupé exprès.
+  test.use({ erreursAttendues: /tile\.openstreetmap\.org/ });
+
+  test("fond de carte absent : le reste marche", async ({ page, request }) => {
+    const { enqueteId, id } = await fichesDe(request, "t.directrice");
+    await fond(page, false);
+    await seConnecter(page, "t.directrice");
+    await page.goto(`/enquetes/${enqueteId}/carte?${laSemaine}&etat=invalide`);
+    await expect(page.getByRole("status").filter({ hasText: "fond de carte" })).toBeVisible();
+    await expect(page.getByText("Quartier Fictif")).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(`^Fiche ${numero(id("t-loin"))}`) }).click();
+    await expect(page.getByRole("region", { name: "Fiche choisie" })).toBeVisible();
+  });
 });
 
 test("un agent : ses points, les zones héritées, rien d'autre", async ({ page, request }) => {

@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.models.controles import Decision
 from app.models.donnees import ExportFiches, Soumission
 from app.models.enquetes import Droit, Membre
 from app.services.controles import Zonage
@@ -33,6 +34,16 @@ LIGNES_MAX = 1_048_575  # limite d'une feuille Excel, sans les titres
 CELLULE_MAX = 32_767
 MARQUE_COUPURE = " […coupé]"
 TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+NOMS_ETATS = {
+    EtatFiche.valide: "Valide",
+    EtatFiche.invalide: "Invalide",
+    EtatFiche.a_evaluer: "À évaluer",
+    EtatFiche.partiel: "Partielle",
+    EtatFiche.refus: "Refus",
+    EtatFiche.statut_vide: "Statut vide",
+}
+NOMS_DECISIONS = {Decision.validee: "Validée", Decision.rejetee: "Rejetée"}
 
 TITRES = [
     "id", "id_source", "agent", "code", "zone", "jour", "début", "fin", "durée", "état",
@@ -103,9 +114,9 @@ def _ligne(soumission, contexte: dict) -> list:
         moment(debut),
         moment(fin),
         en_texte(duree) or "",
-        etat_de(soumission.statut, soumission.validite).value,
+        NOMS_ETATS[etat_de(soumission.statut, soumission.validite)],
         problemes,
-        decision.decision.value if decision else "",
+        NOMS_DECISIONS[decision.decision] if decision else "",
         noms.get(decision.membre_id, "") if decision else "",
         moment(decision.decide_le) if decision else "",
         (decision.motif or "") if decision and detail else "",

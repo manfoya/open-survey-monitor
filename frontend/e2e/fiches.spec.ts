@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "./base";
 import {
   API,
   fichesDe,
@@ -178,4 +178,27 @@ test("pendant un changement de filtre, la page dit qu'elle charge", async ({ pag
   await expect(page.getByText("Chargement…")).toBeVisible();
   await expect(page).toHaveURL(/etat=refus/);
   await expect(page.getByText("Chargement…")).toHaveCount(0);
+});
+
+test.describe(() => {
+  test.use({ viewport: TAILLES[0].viewport });
+
+  test("sur téléphone, les filtres sont repliés et comptés", async ({ page, request }) => {
+    const { enqueteId } = await fichesDe(request, "t.directrice");
+    await seConnecter(page, "t.directrice");
+    for (const chemin of ["fiches", "carte"]) {
+      await page.route(/tile\.openstreetmap\.org/, (r) => r.fulfill({ body: "" }));
+      await page.goto(`/enquetes/${enqueteId}/${chemin}`);
+      const bouton = page.getByRole("button", { name: "Filtres", exact: true });
+      const filtrer = page.getByRole("button", { name: "Filtrer", exact: true });
+      await expect(filtrer).toBeHidden();
+      await bouton.press("Enter");
+      await page.getByLabel("Du").fill(lundiDernier());
+      await page.getByLabel("Au").fill(lundiDernier(6));
+      await filtrer.click();
+      await expect(page.getByRole("button", { name: "Filtres : 2 actifs" })).toBeVisible();
+      await expect(filtrer).toBeHidden();
+      await sansDefilementHorizontal(page);
+    }
+  });
 });

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "./base";
 import { saisir, sansDefilementHorizontal, seConnecter, TAILLES } from "./outils";
 
 const NOUVEAU = "Autre-mot-de-passe-2";

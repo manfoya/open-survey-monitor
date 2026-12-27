@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.security import SECRET_KEY
 from app.models.controles import Decision, Evaluation
 from app.models.donnees import Soumission, StatutSoumission, Validite
-from app.models.enquetes import Droit, Membre, StatutEnquete
+from app.models.enquetes import Droit, Membre, StatutEnquete, nom_du_droit
 from app.models.users import User
 from app.services.controles import (
     Zonage, appliquer_validite, empreinte, evaluable, jour_entretien, problemes, validite_machine,
@@ -312,7 +312,7 @@ def _verifier_decision(
     if not any(a_le_droit(moi, droit) for droit in droits):
         raise HTTPException(
             status_code=403,
-            detail=f"Droit requis : {' ou '.join(d.value for d in droits)}.",
+            detail=f"Il vous faut le droit {' ou '.join(map(nom_du_droit, droits))}.",
         )
     return motif_exige or bool(precedente)
 

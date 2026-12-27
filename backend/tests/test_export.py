@@ -130,8 +130,8 @@ def test_one_line_per_visible_sheet_with_every_column(base):
     assert lignes[0] == {
         "id": lignes[0]["id"], "id_source": "s1", "agent": "agent", "code": "007", "zone": "",
         "jour": "2026-01-05", "début": "2026-01-05 09:00:00", "fin": "2026-01-05 09:45:30",
-        "durée": "45.5", "état": "invalide", "problèmes": "Hors zone",
-        "décision": "rejetee", "auteur": "principale", "date": "2026-01-06 10:00:00",
+        "durée": "45.5", "état": "Invalide", "problèmes": "Hors zone",
+        "décision": "Rejetée", "auteur": "principale", "date": "2026-01-06 10:00:00",
         "motif": "=HYPERLINK(\"http://exemple.invalid\")",
         "Sexe": "Femme", "Code": "007", "Note": "=1+1", "Biens": "Radio, Z; ",
     }
@@ -166,7 +166,7 @@ def test_with_the_right_only_what_one_can_see(base):
     assert [f["id_source"] for f in lignes] == ["s1", "s3"]
     # Sans voir_details_controles.
     assert (lignes[0]["problèmes"], lignes[0]["motif"], lignes[0]["décision"]) == (
-        "", "", "rejetee"
+        "", "", "Rejetée"
     )
     assert exporter(base, "chef", membre_id=base["autre"].id).status_code == 404
 
@@ -388,3 +388,10 @@ def test_no_file_without_a_trace(base, monkeypatch):
         exporter(base)
 
     assert dossiers() == avant
+
+
+def test_no_message_gives_the_technical_name_of_a_right():
+    from app.models.enquetes import NOMS_DROITS, Droit
+
+    assert set(NOMS_DROITS) == set(Droit)
+    assert not any("_" in nom for nom in NOMS_DROITS.values())
