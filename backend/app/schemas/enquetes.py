@@ -1,6 +1,6 @@
 # backend/app/schemas/enquetes.py
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Optional
 from zoneinfo import available_timezones
 
@@ -229,3 +229,27 @@ class SynchroOut(BaseModel):
 class Planification(BaseModel):
     # None désactive la planification.
     intervalle_minutes: Optional[int] = Field(ge=15, le=525600)
+
+
+class SoumissionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    id_source: str
+    membre_id: Optional[int]
+    code_agent: Optional[str]
+    statut: Optional[StatutSoumission]
+    debut: Optional[datetime]
+    fin: Optional[datetime]
+    date_entretien: Optional[date]
+    latitude: Optional[float]
+    longitude: Optional[float]
+    reponses: dict[str, Any]
+    supprimee_le: Optional[datetime]
+
+
+class PageSoumissions(BaseModel):
+    total: int
+    page: int
+    taille: int
+    elements: list[SoumissionOut]
