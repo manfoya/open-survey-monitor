@@ -249,3 +249,117 @@ def nommer_responsable(db: Session, enquete: Enquete, username: str):
             if membre.chef_id == ancien.id and membre.id != nouveau.id:
                 membre.chef_id = nouveau.id
         db.flush()
+
+
+def descendants(membres: list, racine_id: int) -> set:
+    """Identifiants des membres placés sous racine_id, directement ou non."""
+    trouves, a_voir = set(), [racine_id]
+    while a_voir:
+        chef_id = a_voir.pop()
+        for membre in membres:
+            if membre.chef_id == chef_id:
+                trouves.add(membre.id)
+                a_voir.append(membre.id)
+    return trouves
+
+
+def membres_visibles(db: Session, moi: Membre) -> list:
+    actifs = membres_actifs(db, moi.enquete_id)
+    sous_moi = descendants(actifs, moi.id)
+    return [m for m in actifs if m.id == moi.id or m.id in sous_moi]
+
+
+def lire_subordonne(db: Session, acteur: Membre, membre_id: int) -> Membre:
+    """Un membre placé sous l'acteur ; les autres n'existent pas pour lui."""
+    for membre in membres_visibles(db, acteur):
+        if membre.id == membre_id and membre.id != acteur.id:
+            return membre
+    raise HTTPException(status_code=404, detail="Membre introuvable")
+
+
+def _verifier_place(db: Session, acteur: Membre, niveau: Niveau, chef_id: int):
+    if niveau.position <= acteur.niveau.position:
+        raise HTTPException(
+            status_code=403, detail="Vous ne pouvez donner qu'un niveau inférieur au vôtre."
+        )
+    chef = next((m for m in membres_visibles(db, acteur) if m.id == chef_id), None)
+    if not chef:
+        raise HTTPException(status_code=400, detail="Chef introuvable parmi vous et vos équipes.")
+    if chef.niveau.position >= niveau.position:
+        raise HTTPException(status_code=400, detail="Le chef doit être placé plus haut.")
+
+
+def _verifier_code(db: Session, niveau: Niveau, code_agent: str, membre: Membre = None):
+    if code_agent is None:
+        return
+    if Droit.collecter.value not in niveau.droits:
+        raise HTTPException(
+            status_code=400, detail="Un code agent exige le droit collecter."
+        )
+    # Les membres retirés gardent leur code.
+    autre = db.query(Membre).filter_by(enquete_id=niveau.enquete_id, code_agent=code_agent).first()
+    if autre and (not membre or autre.id != membre.id):
+        raise HTTPException(status_code=409, detail="Ce code agent est déjà réservé.")
+
+
+def ajouter_membre(
+    db: Session, enquete: Enquete, acteur: Membre,
+    username: str, niveau_id: int, chef_id=None, code_agent=None,
+) -> Membre:
+    """Ajoute un membre, ou réactive sa ligne s'il avait été retiré."""
+    verifier_modifiable(enquete)
+    niveau = lire_niveau(db, enquete.id, niveau_id)
+    chef_id = chef_id or acteur.id
+    _verifier_place(db, acteur, niveau, chef_id)
+    user = compte_ajoutable(db, username)
+    membre = db.query(Membre).filter_by(user_id=user.id, enquete_id=enquete.id).first()
+    if membre and membre.retire_le is None:
+        raise HTTPException(status_code=409, detail="Cette personne est déjà membre.")
+    if code_agent is None and membre:
+        code_agent = membre.code_agent
+    _verifier_code(db, niveau, code_agent, membre)
+    verifier_multi(db, user.id, enquete.id, niveau.multi_enquetes)
+
+    if not membre:
+        membre = Membre(user_id=user.id, enquete_id=enquete.id)
+        db.add(membre)
+    membre.niveau_id = niveau.id
+    membre.chef_id = chef_id
+    membre.code_agent = code_agent
+    membre.retire_le = None
+    db.flush()
+    return membre
+
+
+def modifier_membre(
+    db: Session, enquete: Enquete, acteur: Membre, membre: Membre, changements: dict
+):
+    """changements : niveau_id, chef_id, code_agent (None efface le code)."""
+    verifier_modifiable(enquete)
+    niveau = lire_niveau(db, enquete.id, changements.get("niveau_id") or membre.niveau_id)
+    chef_id = changements.get("chef_id") or membre.chef_id
+    code_agent = changements.get("code_agent", membre.code_agent)
+
+    if niveau.id != membre.niveau_id or chef_id != membre.chef_id:
+        _verifier_place(db, acteur, niveau, chef_id)
+        for autre in membres_actifs(db, enquete.id):
+            if autre.chef_id == membre.id and autre.niveau.position <= niveau.position:
+                raise HTTPException(
+                    status_code=409, detail="Ses subordonnés doivent rester placés plus bas."
+                )
+    _verifier_code(db, niveau, code_agent, membre)
+    if niveau.id != membre.niveau_id:
+        verifier_multi(db, membre.user_id, enquete.id, niveau.multi_enquetes)
+
+    membre.niveau_id = niveau.id
+    membre.chef_id = chef_id
+    membre.code_agent = code_agent
+    db.flush()
+
+
+def retirer_membre(db: Session, enquete: Enquete, membre: Membre):
+    verifier_modifiable(enquete)
+    if any(autre.chef_id == membre.id for autre in membres_actifs(db, enquete.id)):
+        raise HTTPException(status_code=409, detail="Ce membre a des subordonnés.")
+    membre.retire_le = func.now()
+    db.flush()
