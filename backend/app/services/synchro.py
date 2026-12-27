@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.connecteurs import ErreurSource, creer_connecteur, message_sans_source
 from app.models.donnees import EtatSynchro, OrigineSynchro, Soumission, Synchro
 from app.models.enquetes import Enquete, Membre, StatutEnquete
-from app.services.conversion import convertir
+from app.services.conversion import convertir, sans_caracteres_nuls
 from app.services.enquetes import verrouiller_enquete
 from app.services.variables import enregistrer_variables, lister_variables
 
@@ -44,12 +44,13 @@ def executer(db: Session, synchro_id: int):
         # Pas de transaction ouverte pendant la lecture, qui peut être longue.
         db.commit()
         variables = connecteur.lister_variables()
-        lignes = _lire(connecteur)
+        lignes, nettoyees = _lire(connecteur)
 
         enquete = verrouiller_enquete(db, enquete_id)
         _verifier_active(enquete)
         synchro = db.get(Synchro, synchro_id)
         _appliquer(db, enquete, synchro, variables, lignes)
+        synchro.caracteres_nuls = len(nettoyees)
         synchro.etat = EtatSynchro.reussie
         synchro.fin = func.clock_timestamp()
         db.commit()
@@ -69,16 +70,21 @@ def _verifier_active(enquete: Enquete):
         raise ErreurSource("L'enquête n'est pas active.")
 
 
-def _lire(connecteur) -> dict:
-    """{id_source: réponses}. Les répétitions identiques ne comptent qu'une fois."""
-    lignes, empreintes = {}, {}
+def _lire(connecteur):
+    """
+    Renvoie {id_source: réponses} et les identifiants dont des caractères nuls ont
+    été retirés. Les répétitions identiques ne comptent qu'une fois.
+    """
+    lignes, empreintes, nettoyees = {}, {}, set()
     for lot in connecteur.lire_soumissions():
         for soumission in lot:
-            id_source = str(soumission.id_source or "").strip()
+            brut = str(soumission.id_source or "")
+            id_source = sans_caracteres_nuls(brut).strip()
             if not id_source:
                 raise ErreurSource("La source renvoie une soumission sans identifiant.")
             try:
-                empreinte = json.dumps(soumission.reponses, sort_keys=True, allow_nan=False)
+                reponses = sans_caracteres_nuls(soumission.reponses)
+                empreinte = json.dumps(reponses, sort_keys=True, allow_nan=False)
             except (TypeError, ValueError):
                 raise ErreurSource(f"La soumission « {id_source} » est illisible.") from None
             if empreintes.setdefault(id_source, empreinte) != empreinte:
@@ -88,7 +94,9 @@ def _lire(connecteur) -> dict:
                     "avec un contenu différent."
                 )
             lignes[id_source] = json.loads(empreinte)
-    return lignes
+            if id_source != brut.strip() or reponses != soumission.reponses:
+                nettoyees.add(id_source)
+    return lignes, nettoyees
 
 
 def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: dict):
