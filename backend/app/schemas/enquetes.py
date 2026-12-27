@@ -1,6 +1,6 @@
 # backend/app/schemas/enquetes.py
 
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
@@ -136,3 +136,15 @@ class MembreOut(BaseModel):
     niveau_id: int
     chef_id: Optional[int]
     code_agent: Optional[str]
+
+
+class SourceIn(BaseModel):
+    config: dict[str, Any]
+    # Absent : le secret enregistré est conservé.
+    secret: Optional[dict[str, str]] = None
+
+
+class SourceOut(BaseModel):
+    type_source: TypeSource
+    config: Optional[dict[str, Any]]
+    secret_defini: bool

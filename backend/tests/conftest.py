@@ -21,6 +21,7 @@ if not (make_url(TEST_DATABASE_URL).database or "").endswith("_test"):
 # Défini avant tout import de l'application (load_dotenv n'écrase pas ces valeurs).
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["SECRET_KEY"] = TEST_SECRET_KEY
+os.environ["SOURCE_SECRET_KEY"] = "cle-fictive-des-sources-pour-les-tests"
 os.environ["ALGORITHM"] = "HS256"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
 
