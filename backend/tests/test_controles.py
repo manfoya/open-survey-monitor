@@ -336,3 +336,83 @@ def test_a_submission_decided_by_hand_keeps_its_rank(db, base):
     assert [db.get(Soumission, f.id).validite for f in fiches] == [
         Validite.invalide, Validite.valide, Validite.valide,
     ]
+
+
+def doublons(db):
+    return {
+        s.id_source: (c.resultat.value, c.valeur and c.valeur["id_source"])
+        for c, s in db.query(Controle, Soumission).join(Soumission)
+    }
+
+
+REPONSES = {"q1": "oui", "q2": "2"}
+
+
+def test_the_first_received_passes_and_the_copies_are_to_evaluate(db, base):
+    regle(db, base, "doublon")
+    # L'ordre est celui de réception, pas de l'identifiant de la source ni de l'heure.
+    premiere = fiche(db, base, "z", reponses=REPONSES, debut=moment(9))
+    fiche(db, base, "a", reponses=dict(reversed(REPONSES.items())), debut=moment(8),
+          membre=base["chef"])
+    fiche(db, base, "b", reponses=REPONSES)
+    fiche(db, base, "differente", reponses={**REPONSES, "q2": "3"})
+    fiche(db, base, "plus_longue", reponses={**REPONSES, "q3": ""})
+
+    calculer(db, base)
+
+    assert doublons(db) == {
+        "z": ("reussi", None), "a": ("a_evaluer", "z"), "b": ("a_evaluer", "z"),
+        "differente": ("reussi", None), "plus_longue": ("reussi", None),
+    }
+    valeur = db.query(Controle).join(Soumission).filter(Soumission.id_source == "a").one().valeur
+    assert valeur == {"soumission_id": premiere.id, "id_source": "z"}
+
+
+@pytest.mark.parametrize("champs", [
+    {"statut": StatutSoumission.partiel}, {"supprimee_le": moment(12)},
+])
+def test_only_complete_present_submissions_can_be_duplicated(db, base, champs):
+    regle(db, base, "doublon")
+    fiche(db, base, "ecartee", reponses=REPONSES, **champs)
+    fiche(db, base, "gardee", reponses=REPONSES)
+
+    calculer(db, base)
+
+    assert doublons(db) == {"gardee": ("reussi", None)}
+
+
+def test_duplicates_are_looked_for_inside_one_survey(db, base):
+    regle(db, base, "doublon")
+    autre = enquete(db, nom="Autre enquête fictive")
+    soumission(db, autre, "ailleurs", statut=StatutSoumission.complet, reponses=REPONSES)
+    fiche(db, base, "ici", reponses=REPONSES)
+
+    calculer(db, base)
+
+    assert doublons(db) == {"ici": ("reussi", None)}
+
+
+def test_copy_of_a_rejected_submission_is_to_evaluate(db, base):
+    regle(db, base, "doublon")
+    premiere = fiche(db, base, "premiere", reponses=REPONSES)
+    copie = fiche(db, base, "copie", reponses=REPONSES)
+    db.add(Evaluation(
+        soumission_id=premiere.id, membre_id=base["chef"].id, decision=Decision.rejetee,
+        motif="fictif", problemes=[], reponses_empreinte=empreinte(REPONSES),
+    ))
+    db.commit()
+
+    calculer(db, base)
+
+    assert doublons(db)["copie"] == ("a_evaluer", "premiere")
+    assert db.get(Soumission, premiere.id).validite == Validite.invalide
+    assert db.get(Soumission, copie.id).validite == Validite.a_evaluer
+
+
+def test_duplicate_rule_is_inactive_by_default(db, base):
+    fiche(db, base, "premiere", reponses=REPONSES)
+    fiche(db, base, "copie", reponses=REPONSES)
+
+    calculer(db, base)
+
+    assert db.query(Controle).count() == 0
