@@ -39,6 +39,8 @@ class SoumissionBase(BaseModel):
 class SoumissionOut(SoumissionBase):
     # Vide sans le droit voir_details_controles.
     controles: Optional[list[ControleOut]] = None
+    # À renvoyer avec une décision.
+    version: str
 
 
 class DecisionOut(BaseModel):
@@ -74,4 +76,6 @@ class Nombres(BaseModel):
 
 class DecisionIn(BaseModel):
     decision: Decision
+    # Celle de la soumission telle qu'elle a été lue.
+    version: str
     motif: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]] = None

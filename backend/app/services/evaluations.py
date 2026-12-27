@@ -1,10 +1,15 @@
 # backend/app/services/evaluations.py
 """Consultation des soumissions selon la hiérarchie, et décisions humaines."""
 
+import hashlib
+import hmac
+import json
+
 from fastapi import HTTPException
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.security import SECRET_KEY
 from app.models.controles import Decision, Evaluation
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
@@ -107,7 +112,22 @@ def decisions(db: Session, soumission_id: int) -> list:
     )
 
 
-def decider(db: Session, moi: Membre, soumission_id: int, decision: Decision, motif: str = None):
+def version(soumission: Soumission) -> str:
+    """
+    Résume les réponses et les résultats des contrôles. Le HMAC empêche de deviner les
+    résultats sans voir_details_controles, en essayant toutes les combinaisons.
+    """
+    contenu = [
+        empreinte(soumission.reponses),
+        sorted([c.type_regle, c.resultat.value] for c in soumission.controles),
+    ]
+    return hmac.new(SECRET_KEY.encode(), json.dumps(contenu).encode(), hashlib.sha256).hexdigest()
+
+
+def decider(
+    db: Session, moi: Membre, soumission_id: int, decision: Decision,
+    version_vue: str, motif: str = None,
+):
     """L'appelant doit avoir verrouillé l'enquête."""
     verifier_modifiable(moi.enquete)
     soumission = lire(db, moi, soumission_id)
@@ -116,6 +136,11 @@ def decider(db: Session, moi: Membre, soumission_id: int, decision: Decision, mo
     if not evaluable(soumission):
         raise HTTPException(
             status_code=409, detail="Seule une soumission complète et présente s'évalue."
+        )
+    if version_vue != version(soumission):
+        raise HTTPException(
+            status_code=409,
+            detail="La soumission a changé depuis que vous l'avez lue : relisez-la avant de décider.",
         )
 
     resultats = {c.type_regle: c.resultat for c in soumission.controles}

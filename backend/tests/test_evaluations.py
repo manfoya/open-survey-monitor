@@ -48,10 +48,13 @@ def base(db, source):
             "sous_chef": sous_chef, "agent": agent, "ids": ids, "source": source}
 
 
-def decider(base, qui, fiche, decision, motif=None):
+def decider(base, qui, fiche, decision, motif=None, version=None):
+    # Par défaut, la version à jour, lue par la principale qui voit tout.
+    version = version or lire(base, "principale", fiche)["version"]
     return client.post(
         url(base["enquete"], f"/soumissions/{base['ids'][fiche]}/decisions"),
-        headers=entetes(base[qui].user), json={"decision": decision, "motif": motif},
+        headers=entetes(base[qui].user),
+        json={"decision": decision, "motif": motif, "version": version},
     )
 
 
@@ -285,3 +288,48 @@ def test_decisions_are_refused_on_a_finished_survey(db, base):
 
     assert decider(base, "chef", "sans_heure", "validee").status_code == 409
     assert db.query(Evaluation).count() == 0
+
+
+def test_decision_on_changed_answers_is_refused(db, base):
+    vue = lire(base, "chef", "courte")["version"]
+    base["source"].lignes[1] = ligne("courte", heure_fin="931", q1="autre")
+    synchroniser(db, base["enquete"])
+
+    reponse = decider(base, "chef", "courte", "validee", "trajet connu", version=vue)
+
+    assert reponse.status_code == 409
+    assert db.query(Evaluation).count() == 0
+    assert decider(base, "chef", "courte", "validee", "trajet connu").status_code == 201
+
+
+def test_decision_on_changed_check_results_is_refused(db, base):
+    vue = lire(base, "chef", "bonne")["version"]
+    seuil(db, base, 1000)
+
+    assert decider(base, "chef", "bonne", "rejetee", "motif", version=vue).status_code == 409
+    assert db.query(Evaluation).count() == 0
+
+
+def test_version_survives_a_recalculation_that_changes_nothing(db, base):
+    vue = lire(base, "chef", "courte")["version"]
+    synchroniser(db, base["enquete"])
+    seuil(db, base, 61)
+
+    assert decider(base, "chef", "courte", "validee", "connu", version=vue).status_code == 201
+
+
+def test_version_is_the_same_without_the_right_to_see_the_reasons(db, base):
+    droits(db, base, "sous_chef", ["evaluer_soumissions"])
+    vue = lire(base, "sous_chef", "sans_heure")["version"]
+
+    assert vue == lire(base, "chef", "sans_heure")["version"]
+    assert decider(base, "sous_chef", "sans_heure", "validee", version=vue).status_code == 201
+
+
+def test_version_is_required(base):
+    reponse = client.post(
+        url(base["enquete"], f"/soumissions/{base['ids']['sans_heure']}/decisions"),
+        headers=entetes(base["chef"].user), json={"decision": "validee"},
+    )
+
+    assert reponse.status_code == 422
