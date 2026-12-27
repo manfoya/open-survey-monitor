@@ -302,3 +302,6 @@ Un quota est un objectif sur toute l'enquête (ex. « 200 femmes interrogées pa
 - Un quota n'est modifié ou désactivé que si tous ses objectifs concernent des personnes placées sous soi ; le niveau 1 le peut toujours. Il n'est jamais supprimé.
 - Un membre retiré ne reçoit pas de nouvel objectif. Une cible à 0 est permise.
 - Chacun voit les quotas, avec le comptage des soumissions qu'il peut voir, ses objectifs et ceux de ses équipes. L'admin ne voit rien.
+
+### Soumissions par jour
+Une route donne le nombre de soumissions par jour d'entretien (sinon jour du début) et par validité, sur ce que le membre peut voir. Celles sans date sont données à part. Le jour d'une décision ne compte jamais.

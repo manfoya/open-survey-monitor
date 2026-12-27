@@ -12,7 +12,7 @@ from app.models.controles import TypeRegle
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
 from app.schemas.soumissions import (
-    ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, SoumissionBase,
+    ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, SoumissionBase,
     SoumissionDetail, SoumissionOut,
 )
 from app.services import evaluations
@@ -105,6 +105,11 @@ def lister_a_evaluer(
 @router.get("/{enquete_id}/soumissions/nombres", response_model=Nombres)
 def compter(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
     return evaluations.nombres(db, membre)
+
+
+@router.get("/{enquete_id}/soumissions/par-jour", response_model=ParJour)
+def compter_par_jour(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
+    return evaluations.par_jour(db, membre)
 
 
 @router.get("/{enquete_id}/soumissions/{soumission_id}", response_model=SoumissionDetail)
