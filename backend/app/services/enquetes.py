@@ -118,8 +118,11 @@ def _verifier_activation(db: Session, enquete: Enquete):
     niveaux = {niveau.id: niveau for niveau in lister_niveaux(db, enquete.id)}
     if len(niveaux) < NIVEAUX_MIN:
         raise HTTPException(status_code=409, detail=f"Il faut au moins {NIVEAUX_MIN} niveaux.")
-    if not responsable(db, enquete.id):
-        raise HTTPException(status_code=409, detail="Il faut un responsable principal actif.")
+    principal = responsable(db, enquete.id)
+    if not principal or not principal.user.est_actif:
+        raise HTTPException(
+            status_code=409, detail="Il faut un responsable principal actif, au compte actif."
+        )
     # Une réouverture fait de nouveau compter les membres pour multi_enquetes.
     for membre in sorted(membres_actifs(db, enquete.id), key=lambda m: m.user_id):
         verifier_multi(db, membre.user_id, enquete.id, niveaux[membre.niveau_id].multi_enquetes)
