@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ecrireFiltres, type Filtres } from "@/lib/filtres";
 import type { AgentFiltrable } from "@/lib/types";
 
-import { classesBouton, Champ, Selection } from "./ui";
+import { BoutonFiltrer } from "./attente";
+import { Champ, Selection } from "./ui";
 
 /** Agent, équipe et dates. Le formulaire écrit les filtres dans l'adresse de la page. */
 export function FiltresFiches({
@@ -55,9 +56,7 @@ export function FiltresFiches({
       ) : null}
       <Champ libelle="Du" name="du" type="date" defaultValue={filtres.du} />
       <Champ libelle="Au" name="au" type="date" defaultValue={filtres.au} />
-      <button type="submit" className={classesBouton("plein")}>
-        Filtrer
-      </button>
+      <BoutonFiltrer />
       {filtres.agent || filtres.du || filtres.au ? (
         <Link
           href={chemin + ecrireFiltres({ etat: filtres.etat })}
