@@ -13,9 +13,9 @@ FUSEAU = "Africa/Porto-Novo"  # UTC+1
 
 
 def variables(format_date, avec_date=False):
-    lignes = [SimpleNamespace(nom_source="debut", fonction="debut", format_date=format_date)]
+    lignes = [SimpleNamespace(nom_source="debut", fonction="debut", format_date=format_date, repetee=False)]
     if avec_date:
-        lignes.append(SimpleNamespace(nom_source="date", fonction="date", format_date=None))
+        lignes.append(SimpleNamespace(nom_source="date", fonction="date", format_date=None, repetee=False))
     return lignes
 
 

@@ -146,7 +146,10 @@ def convertir(
 
     def brut(fonction):
         variable = par_fonction.get(fonction)
-        return en_texte(reponses.get(variable.nom_source)) if variable else None
+        # Devenue répétée après le réglage : on ne choisit pas une réponse au hasard.
+        if not variable or variable.repetee:
+            return None
+        return en_texte(reponses.get(variable.nom_source))
 
     def lire(fonction, lecteur, *arguments):
         texte = brut(fonction)

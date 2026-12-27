@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.models.enquetes import StatutEnquete
+from app.services.conversion import convertir
+from app.services.variables import lister_variables
 from tests.fabriques import enquete, entetes, membre, soumission, url, variable
 
 client = TestClient(app)
@@ -88,3 +90,22 @@ def test_unknown_code_is_linked_when_the_member_exists(db, base):
     assert reponse.status_code == 200
     db.refresh(ligne)
     assert ligne.membre_id == base[2].id
+
+
+def test_a_repeated_variable_takes_no_function(db, base):
+    base[3]["membres"] = variable(db, base[0], "membres", repetee=True)
+
+    reponse = regler(base, "membres", fonction="agent")
+
+    assert reponse.status_code == 400 and "répétée" in reponse.json()["detail"]
+
+
+def test_a_variable_that_becomes_repeated_is_read_as_absent(db, base):
+    objet = base[0]
+    variable(db, objet, "agent_liste", "agent", repetee=True)
+
+    conversion = convertir(
+        {"agent_liste": ["A1", "A2"]}, lister_variables(db, objet.id), objet.fuseau_horaire
+    )
+
+    assert conversion.colonnes["code_agent"] is None

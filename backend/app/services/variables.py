@@ -76,6 +76,11 @@ def regler_variable(db: Session, variable: VariableEnquete, changements: dict):
     fonction = fonction.value if isinstance(fonction, Fonction) else fonction
 
     if fonction and fonction != variable.fonction:
+        if variable.repetee:
+            raise HTTPException(
+                status_code=400,
+                detail="Une variable répétée ne peut pas avoir de fonction.",
+            )
         autre = db.query(VariableEnquete).filter_by(
             enquete_id=variable.enquete_id, fonction=fonction
         ).first()
