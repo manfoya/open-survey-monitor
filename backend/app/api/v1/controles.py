@@ -13,7 +13,7 @@ from app.models.controles import Regle, TypeRegle
 from app.models.enquetes import Droit, Membre
 from app.schemas.controles import (
     PARAMETRES, AffectationIn, AffectationOut, AffectationUpdate, RegleIn, RegleOut,
-    ZoneIn, ZoneOut, ZoneUpdate,
+    ZoneIn, ZoneListeOut, ZoneOut, ZoneUpdate,
 )
 from app.services import zones as zones_enquete
 from app.services.controles import recalculer
@@ -80,11 +80,11 @@ def regler(
     return RegleOut(type=type_regle, active=regle.active, parametres=regle.parametres)
 
 
-@router.get("/{enquete_id}/zones", response_model=List[ZoneOut])
+@router.get("/{enquete_id}/zones", response_model=List[ZoneListeOut])
 def lister_zones(
     membre: Membre = Depends(responsable_des_zones), db: Session = Depends(get_db)
 ):
-    return zones_enquete.lister_zones(db, membre.enquete_id)
+    return zones_enquete.decrire_zones(db, membre)
 
 
 @router.post("/{enquete_id}/zones", response_model=ZoneOut, status_code=201)

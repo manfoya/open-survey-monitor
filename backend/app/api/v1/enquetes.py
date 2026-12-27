@@ -13,10 +13,10 @@ from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
     EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, VariablesImportantes, CodesRecus, ValeursRecues, MembreCreate, MembreOut, MembreUpdate, MoiOut,
-    NiveauCreate, NiveauOut, NiveauUpdate,
+    NiveauCreate, NiveauOut, NiveauUpdate, MembreEquipe, Recalcul,
 )
 from app.services import enquetes as regles
-from app.services import valeurs_recues
+from app.services import tableaux, valeurs_recues
 from app.services import variables as variables_enquete
 from app.services.soumissions import reconvertir
 from app.services.synchro import demander, dernieres_synchros
@@ -110,6 +110,25 @@ def _sortie(membre: Membre, concernees: int = 0) -> MembreOut:
 def lister_membres(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
     """Soi-même et les personnes placées sous soi."""
     return [_sortie(m) for m in regles.membres_visibles(db, membre)]
+
+
+@router.get("/{enquete_id}/equipe", response_model=List[MembreEquipe])
+def lire_equipe(membre: Membre = Depends(gestionnaire), db: Session = Depends(get_db)):
+    return tableaux.equipe(db, membre)
+
+
+@router.get("/{enquete_id}/fiches-concernees", response_model=Recalcul)
+def compter_les_fiches_recalculees(
+    membre: Membre = Depends(get_membre), db: Session = Depends(get_db)
+):
+    """
+    Pour prévenir avant un changement. Le recalcul porte sur toute l'enquête : seul ce
+    nombre est donné, aux personnes qui peuvent le déclencher.
+    """
+    droits = [Droit.gerer_membres, Droit.gerer_zones, Droit.gerer_regles]
+    if membre.niveau.position != 1 and not any(d.value in membre.niveau.droits for d in droits):
+        raise HTTPException(status_code=403, detail="Vos droits ne le permettent pas.")
+    return {"fiches": tableaux.fiches_recalculees(db, membre.enquete_id)}
 
 
 @router.post("/{enquete_id}/membres", response_model=MembreOut, status_code=201)

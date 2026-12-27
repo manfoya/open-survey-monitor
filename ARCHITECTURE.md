@@ -345,6 +345,13 @@ Sur téléphone, les filtres de Fiches et de Carte sont repliés derrière un bo
 - Mêmes filtres que la liste des fiches, avec l'état. Les points sont regroupés quand ils se serrent ; les fiches sans position sont à part ; une liste coupée est annoncée.
 - `GET /{enquete_id}/zones-carte?du=&au=` ne demande pas `gerer_zones` : le niveau 1 reçoit toutes les zones, les autres celles qui s'appliquent à eux et aux personnes placées sous eux, héritées d'un chef comprises, un jour au moins de la période.
 
+### Page Équipe
+- `GET /{enquete_id}/equipe` (`gerer_membres`) : soi-même et les personnes placées sous soi, avec niveau, chef (s'il est visible), code, zones du jour (héritées comprises) et nombre de ses propres fiches non supprimées.
+- On ajoute en tapant l'identifiant d'un compte : aucune liste des comptes n'est montrée. Un identifiant inconnu le dit (« Demandez à l'administrateur de le créer. ») ; un compte admin ou désactivé est refusé sans dire pourquoi.
+- Le code se choisit parmi les codes reçus libres ou se saisit ; la page dit s'il est réservé ou s'il a déjà des fiches.
+- Les zones d'une personne s'affectent ici avec `gerer_zones`, et depuis Réglages (pour qui n'a pas `gerer_membres`).
+- `GET /{enquete_id}/fiches-concernees` (`gerer_membres`, `gerer_zones` ou `gerer_regles`) : le nombre de fiches de toute l'enquête, pour prévenir avant un changement qui recalcule les contrôles. Seul ce nombre est donné.
+
 ### Valeurs reçues
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
 - `GET /{enquete_id}/valeurs-recues/agent` (`gerer_membres`) : les codes libres, ceux du membre connecté et ceux des personnes placées sous lui, membres retirés compris ; tous pour le niveau 1. Pour chacun : le nombre de fiches et `libre`. Un code détenu par quelqu'un d'autre n'apparaît pas. Un code gardé par un membre retiré n'est pas libre.

@@ -6,6 +6,7 @@ placés autour de la semaine en cours ; frontend/e2e/outils.ts fait le même cal
 - « Enquête Décisions » : les tests y décident.
 - « Enquête Close » : terminée. « Enquête Vide » : sans aucune fiche.
 - « Enquête Énorme » : plus de fiches que la carte n'en montre.
+- « Enquête Équipe » : les tests y changent l'équipe.
 """
 
 from datetime import datetime, time, timedelta, timezone
@@ -174,11 +175,34 @@ def _enorme(db, lundi):
     db.commit()
 
 
+def _equipe(db, lundi):
+    """Les tests y ajoutent, modifient et retirent des personnes."""
+    objet = _enquete(db, "Enquête Équipe", [
+        ("Chef d'équipe", ["gerer_membres", "gerer_zones"]),
+        ("Enquêteur", ["collecter"]),
+    ])
+    directrice = fabriques.membre(db, objet, "e.directrice", 1)
+    chef = fabriques.membre(db, objet, "e.chef", 2, directrice)
+    fabriques.membre(db, objet, "e.autre", 2, directrice)
+    agent = fabriques.membre(db, objet, "e.agent", 3, chef, code_agent="001")
+    for nom in ["e.nouveau", "e.second"]:
+        fabriques.compte(db, nom)
+    _variables(db, objet, [])
+    _zone(db, objet, chef)
+    for n in range(2):
+        _fiche(db, objet, f"e-agent-{n}", agent, lundi, 9 + n)
+    for n in range(3):
+        _fiche(db, objet, f"e-libre-{n}", None, lundi, 9 + n, code_agent="050")
+    db.commit()
+    recalculer(db, objet.id)
+
+
 def remplir(db):
     lundi = _lundi_dernier()
     _terrain(db, lundi)
     _decisions(db, lundi)
     _close(db, lundi)
+    _equipe(db, lundi)
     _enorme(db, lundi)
     vide = _enquete(db, "Enquête Vide", [("Enquêteur", ["collecter"])])
     fabriques.membre(db, vide, "v.directrice", 1)

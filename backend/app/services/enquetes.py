@@ -223,8 +223,13 @@ def _a_des_codes(db: Session, niveau: Niveau) -> bool:
 
 def compte_ajoutable(db: Session, username: str) -> User:
     user = db.query(User).filter(User.username == username).first()
-    # Message unique : on ne révèle pas si l'identifiant existe.
-    if not user or user.est_admin or not user.est_actif:
+    if not user:
+        raise HTTPException(
+            status_code=400,
+            detail="Aucun compte avec cet identifiant. Demandez à l'administrateur de le créer.",
+        )
+    # Sans dire pourquoi : ni qu'il est admin, ni qu'il est désactivé.
+    if user.est_admin or not user.est_actif:
         raise HTTPException(status_code=400, detail="Compte introuvable ou non autorisé.")
     return user
 

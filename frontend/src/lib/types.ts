@@ -182,3 +182,32 @@ export type Zone = {
   longitude: number;
   rayon_metres: number;
 };
+
+export type MembreEquipe = {
+  id: number;
+  username: string;
+  est_actif: boolean;
+  niveau_id: number;
+  chef_id: number | null;
+  chef: string | null;
+  code_agent: string | null;
+  zones: { id: number; nom: string }[];
+  fiches: number;
+};
+
+export type CodesRecus = {
+  variable: string | null;
+  valeurs: { valeur: string; fiches: number; libre: boolean }[];
+  coupee: boolean;
+};
+
+export type ZoneReglee = Zone & { modifiable: boolean; utilisee: boolean };
+
+export type Affectation = {
+  id: number;
+  zone_id: number;
+  membre_id: number;
+  date_debut: string | null;
+  date_fin: string | null;
+  est_active: boolean;
+};
