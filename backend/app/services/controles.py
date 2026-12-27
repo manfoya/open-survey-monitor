@@ -40,7 +40,7 @@ class Contexte:
                 (affectation.date_debut, affectation.date_fin, zones[affectation.zone_id])
             )
         self.soumissions = soumissions
-        self._premieres = None
+        self._premieres = {}
         # Soumissions d'un même agent le même jour, pour le maximum par jour.
         self.journees = defaultdict(list)
         for soumission in soumissions:
@@ -74,14 +74,16 @@ class Contexte:
             self._rangs[cle] = {s.id: rang for rang, s in enumerate(datees, start=1)}
         return self._rangs[cle]
 
-    def premiere(self, soumission):
+    def premiere(self, soumission, ignorees: frozenset):
         """La première reçue des soumissions qui ont les mêmes réponses."""
-        if self._premieres is None:
-            self._premieres = {}
+        def cle(autre):
+            return empreinte({n: v for n, v in autre.reponses.items() if n not in ignorees})
+
+        if not self._premieres:
             # L'identifiant interne suit l'ordre de réception.
             for autre in sorted(self.soumissions, key=lambda s: s.id):
-                self._premieres.setdefault(empreinte(autre.reponses), autre)
-        return self._premieres[empreinte(soumission.reponses)]
+                self._premieres.setdefault(cle(autre), autre)
+        return self._premieres[cle(soumission)]
 
     def zones(self, membre_id: int, jour: date) -> list:
         """Celles du membre, sinon de son chef le plus proche qui en a ce jour-là."""
@@ -182,7 +184,9 @@ def max_par_jour(soumission, parametres: dict, contexte: Contexte):
 
 
 def doublon(soumission, parametres: dict, contexte: Contexte):
-    premiere = contexte.premiere(soumission)
+    premiere = contexte.premiere(
+        soumission, frozenset(parametres.get("variables_ignorees", []))
+    )
     if premiere.id == soumission.id:
         return Resultat.reussi, None
     return Resultat.a_evaluer, {"soumission_id": premiere.id, "id_source": premiere.id_source}

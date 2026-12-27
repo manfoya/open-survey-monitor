@@ -18,6 +18,7 @@ from app.schemas.controles import (
 from app.services import zones as zones_enquete
 from app.services.controles import recalculer
 from app.services.enquetes import verifier_modifiable
+from app.services.variables import lister_variables
 
 router = APIRouter()
 
@@ -42,6 +43,13 @@ def lister_regles(
     ]
 
 
+def _verifier_variables(db: Session, enquete_id: int, noms: list):
+    connues = {v.nom_source for v in lister_variables(db, enquete_id)}
+    inconnues = sorted(set(noms) - connues)
+    if inconnues:
+        raise HTTPException(status_code=422, detail=f"Variables inconnues : {', '.join(inconnues)}.")
+
+
 @router.put("/{enquete_id}/regles/{type_regle}", response_model=RegleOut)
 def regler(
     type_regle: TypeRegle,
@@ -63,6 +71,8 @@ def regler(
             parametres = PARAMETRES[type_regle].model_validate(parametres).model_dump(mode="json")
         except ValidationError:
             raise HTTPException(status_code=422, detail="Paramètres invalides pour cette règle.")
+    if donnees.parametres is not None and type_regle == TypeRegle.doublon:
+        _verifier_variables(db, membre.enquete_id, parametres["variables_ignorees"])
     regle.active = donnees.active
     regle.parametres = parametres
     recalculer(db, membre.enquete_id)

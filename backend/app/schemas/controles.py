@@ -51,7 +51,8 @@ class MaxParJour(Parametres):
 
 
 class Doublon(Parametres):
-    pass
+    # Noms des variables à ne pas comparer (identifiant ou heure technique).
+    variables_ignorees: list[str] = []
 
 
 PARAMETRES = {
