@@ -14,7 +14,7 @@ from app.core.security import get_password_hash
 from app.models.enquetes import Droit, Enquete, Membre
 from app.models.users import User
 from app.schemas.enquetes import (
-    CompteAdminOut, CompteCreate, CompteOut, CompteUpdate,
+    AjoutIn, MembreAdminOut, CompteAdminOut, CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
     NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut, SynchroOut,
 )
@@ -49,6 +49,10 @@ def lister_comptes(db: Session = Depends(get_db)):
 
 @router.post("/comptes", response_model=CompteAdminOut, status_code=201)
 def creer_compte(donnees: CompteCreate, db: Session = Depends(get_db)):
+    if donnees.est_admin and donnees.ajout:
+        raise HTTPException(
+            status_code=400, detail="Un compte administrateur ne participe à aucune enquête."
+        )
     if db.query(User).filter(User.username == donnees.username).first():
         raise HTTPException(status_code=409, detail="Cet identifiant existe déjà.")
     compte = User(
@@ -57,6 +61,20 @@ def creer_compte(donnees: CompteCreate, db: Session = Depends(get_db)):
         est_admin=donnees.est_admin,
     )
     db.add(compte)
+    # Le compte et son ajout réussissent ensemble ou pas du tout.
+    if donnees.ajout:
+        db.flush()
+        regles.ajouter_par_admin(db, compte, **donnees.ajout.model_dump())
+    db.commit()
+    return _avec_enquetes(db, [compte])[0]
+
+
+@router.post("/comptes/{compte_id}/enquetes", response_model=CompteAdminOut, status_code=201)
+def ajouter_a_une_enquete(compte_id: int, donnees: AjoutIn, db: Session = Depends(get_db)):
+    compte = db.query(User).filter(User.id == compte_id).first()
+    if not compte:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    regles.ajouter_par_admin(db, compte, **donnees.model_dump())
     db.commit()
     return _avec_enquetes(db, [compte])[0]
 
@@ -177,6 +195,16 @@ def supprimer_niveau(enquete_id: int, niveau_id: int, db: Session = Depends(get_
     niveau = regles.lire_niveau(db, enquete_id, niveau_id)
     regles.supprimer_niveau(db, enquete, niveau)
     db.commit()
+
+
+@router.get("/enquetes/{enquete_id}/membres", response_model=List[MembreAdminOut])
+def lister_membres(enquete_id: int, db: Session = Depends(get_db)):
+    """Les noms et les niveaux, pour choisir un chef. Ni codes ni fiches."""
+    lire_enquete(enquete_id, db)
+    return [
+        MembreAdminOut(membre_id=m.id, username=m.user.username, niveau_id=m.niveau_id)
+        for m in regles.membres_actifs(db, enquete_id)
+    ]
 
 
 @router.put("/enquetes/{enquete_id}/responsable", response_model=EnqueteAdminOut)

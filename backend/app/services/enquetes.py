@@ -392,6 +392,53 @@ def ajouter_membre(
     return membre, concernees
 
 
+# Le même refus pour un code détenu et pour un code qui a des fiches : l'admin ne voit
+# rien des fiches.
+CODE_REFUSE = (
+    "Ce code agent ne peut pas être donné ici. Choisissez-en un autre, ou laissez le "
+    "responsable principal l'attribuer."
+)
+
+
+def ajouter_par_admin(
+    db: Session, user: User, enquete_id: int, niveau_id: int, chef_id: int, code_agent=None
+):
+    """
+    L'admin place un compte sous le chef choisi, avec les règles d'un ajout ordinaire.
+    Il ne donne pas le niveau 1, ni un code qui a des fiches. Verrouille l'enquête.
+    """
+    enquete = verrouiller_enquete(db, enquete_id)
+    verifier_modifiable(enquete)
+    principal = responsable(db, enquete.id)
+    if not principal:
+        raise HTTPException(
+            status_code=409, detail="Nommez d'abord le responsable principal de cette enquête."
+        )
+    niveau = lire_niveau(db, enquete.id, niveau_id)
+    if niveau.position == 1:
+        raise HTTPException(
+            status_code=409, detail="Le niveau 1 se donne seulement par « Nommer le responsable »."
+        )
+    chef = next((m for m in membres_actifs(db, enquete.id) if m.id == chef_id), None)
+    if not chef or chef.niveau.position >= niveau.position:
+        raise HTTPException(
+            status_code=400,
+            detail="Le chef doit être un membre de cette enquête, placé plus haut.",
+        )
+    ligne = db.query(Membre).filter_by(user_id=user.id, enquete_id=enquete.id).first()
+    ancien = ligne.code_agent if ligne else None
+    if code_agent is not None and code_agent != ancien:
+        detenu = db.query(Membre.id).filter_by(
+            enquete_id=enquete.id, code_agent=code_agent
+        ).first()
+        if (
+            detenu or _soumissions_du_code(db, enquete.id, code_agent)
+            or (ancien and _soumissions_du_code(db, enquete.id, ancien))
+        ):
+            raise HTTPException(status_code=409, detail=CODE_REFUSE)
+    ajouter_membre(db, enquete, principal, user.username, niveau.id, chef.id, code_agent)
+
+
 def modifier_membre(
     db: Session, enquete: Enquete, acteur: Membre, membre: Membre, changements: dict
 ):

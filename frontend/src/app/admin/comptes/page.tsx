@@ -1,12 +1,30 @@
 import Link from "next/link";
 
 import { ActionEnDialogue } from "@/composants/action-en-dialogue";
-import { Champ, TitreDePage } from "@/composants/ui";
+import { Alerte, Champ, TitreDePage } from "@/composants/ui";
 import { api } from "@/lib/api";
-import type { CompteAdmin } from "@/lib/types";
+import type { CompteAdmin, EnqueteAdmin, MembreAdmin, Niveau } from "@/lib/types";
 
-import { activerCompte, changerMotDePasse, creerCompte } from "../actions";
+import { activerCompte, ajouterAUneEnquete, changerMotDePasse, creerCompte } from "../actions";
 import { estAdmin } from "../admin";
+
+import { ChampsAjout, type EnqueteOuverte } from "./ajout";
+
+/** Les enquêtes auxquelles on peut ajouter quelqu'un, avec leurs niveaux et leurs membres. */
+async function enquetesOuvertes(): Promise<EnqueteOuverte[]> {
+  const enquetes = await api<EnqueteAdmin[]>("/admin/enquetes");
+  return Promise.all(
+    enquetes
+      .filter((e) => e.statut !== "terminee")
+      .map(async (e) => {
+        const [niveaux, membres] = await Promise.all([
+          api<Niveau[]>(`/admin/enquetes/${e.id}/niveaux`),
+          api<MembreAdmin[]>(`/admin/enquetes/${e.id}/membres`),
+        ]);
+        return { id: e.id, nom: e.nom, responsable: Boolean(e.responsable), niveaux, membres };
+      }),
+  );
+}
 
 const enquetesDe = (compte: CompteAdmin) =>
   compte.est_admin ? "Administrateur" : compte.enquetes.join(", ") || "Aucune enquête";
@@ -31,7 +49,10 @@ export default async function Comptes({
   searchParams: Promise<{ compte?: string }>;
 }) {
   if (!(await estAdmin())) return null;
-  const comptes = await api<CompteAdmin[]>("/admin/comptes");
+  const [comptes, ouvertes] = await Promise.all([
+    api<CompteAdmin[]>("/admin/comptes"),
+    enquetesOuvertes(),
+  ]);
   const demande = Number((await searchParams).compte);
   const choisi = comptes.find((c) => c.id === demande) ?? comptes[0];
 
@@ -59,6 +80,7 @@ export default async function Comptes({
                 <input type="checkbox" name="est_admin" className="h-[22px] w-[22px] accent-appli" />
                 Compte administrateur
               </label>
+              <ChampsAjout enquetes={ouvertes} facultatif />
             </ActionEnDialogue>
           }
         >
@@ -98,7 +120,24 @@ export default async function Comptes({
                 <h2 className="text-2xl break-words">{choisi.username}</h2>
                 <p>{enquetesDe(choisi)}</p>
               </div>
+              {!choisi.est_admin && choisi.enquetes.length === 0 ? (
+                <Alerte genre="info">
+                  Ce compte n&apos;a accès à aucune enquête. Utilisez « Ajouter à une enquête », ou
+                  nommez-le responsable principal depuis la page Enquêtes.
+                </Alerte>
+              ) : null}
               <div key={choisi.id} className="flex flex-wrap gap-3">
+                {!choisi.est_admin && choisi.est_actif ? (
+                  <ActionEnDialogue
+                    bouton="Ajouter à une enquête"
+                    variante="plein"
+                    titre={`Ajouter ${choisi.username} à une enquête`}
+                    valider="Ajouter"
+                    action={ajouterAUneEnquete.bind(null, choisi.id)}
+                  >
+                    <ChampsAjout enquetes={ouvertes} />
+                  </ActionEnDialogue>
+                ) : null}
                 <ActionEnDialogue
                   bouton="Nouveau mot de passe"
                   titre={`Nouveau mot de passe de ${choisi.username}`}
