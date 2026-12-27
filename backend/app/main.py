@@ -2,8 +2,9 @@
 
 import os
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.api.deps import get_ancien_user
 from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys
 
 app = FastAPI(
@@ -29,16 +30,17 @@ app.add_middleware(
 )
 
 # inclusion des routeurs
+ancien = [Depends(get_ancien_user)]
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentification"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["Utilisateurs"])
-app.include_router(maps.router, prefix="/api/v1/maps", tags=["Maps & Quotas"])
-app.include_router(settings.router, prefix="/api/v1/settings", tags=["Global Settings"])
-app.include_router(variables.router, prefix="/api/v1/variables", tags=["Variables"]) 
-app.include_router(quotas.router, prefix="/api/v1/quotas", tags=["Quotas"]) 
-app.include_router(dictionary.router, prefix="/api/v1/dictionary", tags=["Dictionnaire"])
-app.include_router(stats.router, prefix="/api/v1/stats", tags=["Statistiques"])
-app.include_router(messages.router, prefix="/api/v1/messages", tags=["Messagerie"])
-app.include_router(surveys.router, prefix="/api/v1/surveys", tags=["Enquêtes"])
+app.include_router(maps.router, prefix="/api/v1/maps", tags=["Maps & Quotas"], dependencies=ancien)
+app.include_router(settings.router, prefix="/api/v1/settings", tags=["Global Settings"], dependencies=ancien)
+app.include_router(variables.router, prefix="/api/v1/variables", tags=["Variables"], dependencies=ancien) 
+app.include_router(quotas.router, prefix="/api/v1/quotas", tags=["Quotas"], dependencies=ancien) 
+app.include_router(dictionary.router, prefix="/api/v1/dictionary", tags=["Dictionnaire"], dependencies=ancien)
+app.include_router(stats.router, prefix="/api/v1/stats", tags=["Statistiques"], dependencies=ancien)
+app.include_router(messages.router, prefix="/api/v1/messages", tags=["Messagerie"], dependencies=ancien)
+app.include_router(surveys.router, prefix="/api/v1/surveys", tags=["Enquêtes"], dependencies=ancien)
 
 @app.get("/")
 def read_root():
