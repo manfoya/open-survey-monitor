@@ -287,8 +287,98 @@ def compiler(definition: dict, variables: list, fuseau: str):
                 raise ConditionInvalide(f"La variable « {champ} » est devenue répétée.")
             return _predicat(noeud, variable, zone, verifier_modalites=False)
         except ConditionInvalide as erreur:
-            signalements.append(str(erreur))
+            message = str(erreur)
+            if variable and "est impossible sur" in message:
+                message = (
+                    f"La condition sur « {champ} » ne s'applique plus à son type : "
+                    "elle n'est jamais vraie."
+                )
+            signalements.append(message)
             return lambda reponses: False
 
     predicat = _assembler(definition, regle)
     return predicat, list(dict.fromkeys(signalements))
+
+
+MOIS = (
+    "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+    "octobre", "novembre", "décembre",
+)
+# (pour un nombre, pour une date ou une heure) ; {} reçoit la valeur.
+PHRASES_COMPARAISON = {
+    "greater_than": ("plus de {}", "après {}"),
+    "less_than": ("moins de {}", "avant {}"),
+    "greater_equal": ("{} ou plus", "{} ou après"),
+    "less_equal": ("{} ou moins", "{} ou avant"),
+}
+PHRASES_TEXTE = {
+    "contains": "contient « {} »",
+    "begins_with": "commence par « {} »",
+    "ends_with": "finit par « {} »",
+}
+
+
+def _enumerer(elements: list, liaison: str) -> str:
+    if len(elements) < 2:
+        return "".join(elements)
+    return f"{', '.join(elements[:-1])} {liaison} {elements[-1]}"
+
+
+def _ecrire_valeur(valeur, variable) -> str:
+    texte = en_texte(valeur) or ""
+    if not variable:
+        return texte
+    cherche = code_comparable(texte)
+    for modalite in variable.modalites:
+        if code_comparable(modalite.valeur) == cherche:
+            return modalite.libelle
+    if variable.type == TypeVariable.date.value:
+        jour = lire_date(texte, None, ZoneInfo("UTC"))
+        if jour:
+            numero = "1er" if jour.day == 1 else str(jour.day)
+            return f"le {numero} {MOIS[jour.month - 1]} {jour.year}"
+    return texte
+
+
+def _ecrire_regle(regle: dict, variable) -> str:
+    operateur, valeur = regle["operator"], regle.get("value")
+    nom = variable.libelle if variable else regle["field"]
+    if operateur in SANS_VALEUR:
+        return f"{nom} : {'sans' if operateur == 'is_null' else 'avec une'} réponse"
+    if operateur in LISTES and isinstance(valeur, str):
+        valeur = valeur.split(",")
+    valeurs = [
+        _ecrire_valeur(v, variable) for v in (valeur if isinstance(valeur, list) else [valeur])
+    ]
+    if operateur in ("equals", "in_list"):
+        phrase = _enumerer(valeurs, "ou")
+    elif operateur in ("not_equals", "not_in_list"):
+        phrase = (
+            f"autre que {valeurs[0]}" if len(valeurs) == 1
+            else ", ".join(f"ni {v}" for v in valeurs)
+        )
+    elif operateur in PHRASES_TEXTE:
+        phrase = PHRASES_TEXTE[operateur].format(valeurs[0])
+    elif operateur in PHRASES_COMPARAISON:
+        nombre, moment = PHRASES_COMPARAISON[operateur]
+        temporel = variable and variable.type in (
+            TypeVariable.date.value, TypeVariable.heure.value
+        )
+        phrase = (moment if temporel else nombre).format(valeurs[0])
+    else:
+        phrase = f"{operateur} {', '.join(valeurs)}"
+    return f"{nom} : {phrase}"
+
+
+def decrire(definition: dict, variables: list) -> str:
+    """La condition en français simple : « Sexe : Femme et Âge : 60 ou plus »."""
+    par_nom = {v.nom_source: v for v in variables}
+
+    def ecrire(noeud: dict, imbrique: bool) -> str:
+        if not _est_groupe(noeud):
+            return _ecrire_regle(noeud, par_nom.get(noeud["field"]))
+        liaison = " ou " if noeud["combinator"] == "or" else " et "
+        texte = liaison.join(ecrire(enfant, True) for enfant in noeud["rules"])
+        return f"({texte})" if imbrique and len(noeud["rules"]) > 1 else texte
+
+    return ecrire(definition, False)

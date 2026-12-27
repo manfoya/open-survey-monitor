@@ -372,3 +372,31 @@ def test_the_first_level_target_counts_the_whole_survey(db, base):
 
     objectif, = lire(base, "nouvelle")[0]["objectifs"]
     assert objectif["realises"] == 7
+
+
+def test_variables_for_a_quota_without_the_right_to_set_rules(db, base):
+    db.add(VariableEnquete(
+        enquete_id=base["enquete"].id, nom_source="liste", libelle="Membres", type="nombre",
+        repetee=True,
+    ))
+    db.commit()
+
+    reponse = appeler(base, "chef", "GET", "/variables")
+
+    assert reponse.status_code == 200
+    assert [(v["nom_source"], v["libelle"]) for v in reponse.json()] == [("sexe", "Sexe")]
+    assert "in_list" in reponse.json()[0]["operateurs"]
+    assert "greater_than" not in reponse.json()[0]["operateurs"]
+    assert appeler(base, "agent", "GET", "/variables").status_code == 403
+
+
+def test_each_quota_says_who_may_change_it(base):
+    creer(base, "principale")
+    du_chef = creer(base, "chef", description="Du chef").json()
+
+    assert [q["modifiable"] for q in lire(base, "principale")] == [True, True]
+    assert [q["modifiable"] for q in lire(base, "chef")] == [False, True]
+    assert [q["modifiable"] for q in lire(base, "agent")] == [False, False]
+    # Un objectif hors de sa portée.
+    fixer(base, du_chef["id"], "principale", "autre")
+    assert [q["modifiable"] for q in lire(base, "chef")] == [False, False]

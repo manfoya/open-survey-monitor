@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.conditions import OPERATEURS, ConditionInvalide, compiler, valider
+from app.models.donnees import ModaliteEnquete, VariableEnquete
+from app.services.conditions import OPERATEURS, ConditionInvalide, compiler, decrire, valider
 
 FUSEAU = "Africa/Porto-Novo"  # UTC+1
 
@@ -243,3 +244,40 @@ def test_rule_that_no_longer_applies_is_false_and_reported(definition):
 
     assert not predicat({"age": "1", "membre_age": 1})
     assert len(signalements) == 1
+
+
+@pytest.mark.parametrize("regles, attendu", [
+    ([("sexe", "equals", "02"), ("age", "greater_equal", 60)],
+     "Sexe : Femme et Âge : 60 ou plus"),
+    ([("sexe", "in_list", "1,2")], "Sexe : Homme ou Femme"),
+    ([("sexe", "not_in_list", ["1", "2"])], "Sexe : ni Homme, ni Femme"),
+    ([("sexe", "not_equals", "1"), ("age", "less_than", "18")],
+     "Sexe : autre que Homme et Âge : moins de 18"),
+    ([("jour", "greater_equal", "2026-03-01")], "Jour : le 1er mars 2026 ou après"),
+    ([("jour", "is_null", None), ("ville", "contains", "port")],
+     "Jour : sans réponse et Ville : contient « port »"),
+])
+def test_condition_is_written_in_plain_french(regles, attendu):
+    variables = [
+        VariableEnquete(nom_source="sexe", libelle="Sexe", type="liste", modalites=[
+            ModaliteEnquete(valeur="1", libelle="Homme"),
+            ModaliteEnquete(valeur="2", libelle="Femme"),
+        ]),
+        VariableEnquete(nom_source="age", libelle="Âge", type="nombre"),
+        VariableEnquete(nom_source="jour", libelle="Jour", type="date"),
+        VariableEnquete(nom_source="ville", libelle="Ville", type="texte"),
+    ]
+    definition = {"combinator": "and", "rules": [
+        {"field": f, "operator": o, "value": v} for f, o, v in regles
+    ]}
+
+    assert decrire(definition, variables) == attendu
+
+
+def test_nested_groups_are_in_parentheses():
+    feuille = {"field": "x", "operator": "equals", "value": "1"}
+    definition = {"combinator": "or", "rules": [
+        feuille, {"combinator": "and", "rules": [feuille, feuille]},
+    ]}
+
+    assert decrire(definition, []) == "x : 1 ou (x : 1 et x : 1)"

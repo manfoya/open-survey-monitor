@@ -211,3 +211,33 @@ export type Affectation = {
   date_fin: string | null;
   est_active: boolean;
 };
+
+export type Objectif = {
+  membre_id: number;
+  username: string;
+  retire: boolean;
+  cible: number;
+  realises: number;
+  a_evaluer: number;
+  taux: number | null;
+};
+
+export type Quota = {
+  id: number;
+  description: string;
+  est_actif: boolean;
+  signalements: string[];
+  condition: string;
+  modifiable: boolean;
+  realises: number;
+  a_evaluer: number;
+  objectifs: Objectif[];
+};
+
+export type VariableDeQuota = {
+  nom_source: string;
+  libelle: string;
+  type: string;
+  operateurs: string[];
+  modalites: { valeur: string; libelle: string }[];
+};

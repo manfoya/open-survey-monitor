@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 from app.api.deps_enquetes import ID_MAX, exiger_droit, get_membre
 from app.core.database import get_db
 from app.models.enquetes import Droit, Membre
-from app.schemas.quotas_enquetes import ObjectifIn, QuotaIn, QuotaOut, QuotaUpdate
+from app.schemas.quotas_enquetes import (
+    ObjectifIn, QuotaIn, QuotaOut, QuotaUpdate, VariableDeQuota,
+)
 from app.services import quotas_enquetes as quotas
 
 router = APIRouter()
@@ -20,6 +22,14 @@ responsable_des_quotas = exiger_droit(Droit.gerer_quotas)
 @router.get("/{enquete_id}/quotas", response_model=List[QuotaOut])
 def lister_quotas(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
     return quotas.lister(db, membre)
+
+
+@router.get("/{enquete_id}/quotas/variables", response_model=List[VariableDeQuota])
+def lister_variables_de_quota(
+    membre: Membre = Depends(responsable_des_quotas), db: Session = Depends(get_db)
+):
+    """Sans gerer_regles : seulement ce qu'il faut pour écrire une condition."""
+    return quotas.variables_de_quota(db, membre.enquete_id)
 
 
 @router.post("/{enquete_id}/quotas", response_model=QuotaOut, status_code=201)

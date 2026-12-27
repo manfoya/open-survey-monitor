@@ -10,9 +10,9 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.donnees import Soumission, Validite, VariableEnquete
-from app.models.enquetes import Membre
+from app.models.enquetes import Droit, Membre
 from app.models.quotas_enquetes import ObjectifQuota, QuotaEnquete
-from app.services.conditions import ConditionInvalide, compiler, valider
+from app.services.conditions import OPERATEURS, ConditionInvalide, compiler, decrire, valider
 from app.services.conversion import sans_caracteres_nuls
 from app.services.enquetes import descendants, verifier_modifiable
 
@@ -76,6 +76,13 @@ def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
     }
 
     variables = _variables(db, moi.enquete_id)
+    a_des_objectifs_hors_de_portee = {
+        ligne.quota_id for ligne in db.query(ObjectifQuota).filter(
+            ObjectifQuota.quota_id.in_([q.id for q in quotas]),
+            ObjectifQuota.membre_id.notin_(sous_moi),
+        )
+    }
+    gere = moi.niveau.position == 1 or Droit.gerer_quotas.value in moi.niveau.droits
     resultats = []
     for quota in quotas:
         predicat, signalements = compiler(
@@ -89,6 +96,9 @@ def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
             "id": quota.id, "description": quota.description,
             "definition": quota.definition, "est_actif": quota.est_actif,
             "createur_id": quota.createur_id, "signalements": signalements,
+            "condition": decrire(quota.definition, variables),
+            "modifiable": gere and _createur_dans_ma_ligne(membres, moi, quota)
+            and quota.id not in a_des_objectifs_hors_de_portee,
             "realises": _total(nombres, Validite.valide),
             "a_evaluer": _total(nombres, Validite.a_evaluer),
             "objectifs": [
@@ -97,6 +107,25 @@ def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
             ],
         })
     return resultats
+
+
+def _createur_dans_ma_ligne(membres: list, moi: Membre, quota) -> bool:
+    return moi.niveau.position == 1 or quota.createur_id in (
+        descendants(membres, moi.id) | {moi.id}
+    )
+
+
+def variables_de_quota(db: Session, enquete_id: int) -> list:
+    """Celles sur lesquelles on peut écrire une condition, dans l'ordre du questionnaire."""
+    return [
+        {
+            "nom_source": v.nom_source, "libelle": v.libelle, "type": v.type,
+            "operateurs": sorted(OPERATEURS.get(v.type, ())),
+            "modalites": [{"valeur": m.valeur, "libelle": m.libelle} for m in v.modalites],
+        }
+        for v in sorted(_variables(db, enquete_id), key=lambda v: (v.ordre or 0, v.id))
+        if not v.absente_de_la_source and not v.repetee
+    ]
 
 
 def _equipe(membres: list, membre: Membre):
@@ -161,9 +190,7 @@ def modifier(db: Session, moi: Membre, quota_id: int, changements: dict) -> Quot
     verifier_modifiable(moi.enquete)
     quota = _lire(db, moi.enquete_id, quota_id)
     membres = _membres(db, moi.enquete_id)
-    if moi.niveau.position != 1 and quota.createur_id not in (
-        descendants(membres, moi.id) | {moi.id}
-    ):
+    if not _createur_dans_ma_ligne(membres, moi, quota):
         raise HTTPException(
             status_code=403,
             detail="Ce quota n'est modifié que par son créateur, une personne placée "
