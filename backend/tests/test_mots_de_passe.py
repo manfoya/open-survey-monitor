@@ -61,3 +61,14 @@ def test_first_admin_password_follows_the_same_rules(db, first_user_env, monkeyp
 
     assert password not in str(erreur.value)
     assert db.query(User).count() == 0
+
+
+def test_refused_password_is_not_echoed(db):
+    moi = admin(db)
+    secret = "court77"
+
+    reponse = client.post("/api/v1/admin/comptes", headers=entetes(moi),
+                          json={"username": "personne", "password": secret})
+
+    assert reponse.status_code == 422
+    assert secret not in reponse.text

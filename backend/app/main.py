@@ -3,6 +3,8 @@
 import os
 
 from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.deps import get_admin, get_ancien_user
 from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys, admin, enquetes
@@ -12,6 +14,12 @@ app = FastAPI(
     description="Backend pour le suivi d'enquêtes terrain CSPro",
     version="1.0.0",
 )
+
+@app.exception_handler(RequestValidationError)
+async def erreur_de_validation(request, erreur: RequestValidationError):
+    # Sans "input" ni "ctx" : un mot de passe ou un secret refusé n'est pas recopié.
+    detail = [{cle: e[cle] for cle in ("loc", "msg", "type")} for e in erreur.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 # configuration cors
 # Origines autorisées, séparées par des virgules dans CORS_ORIGINS
