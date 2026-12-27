@@ -1,0 +1,47 @@
+# backend/app/schemas/quotas_enquetes.py
+
+from typing import Any, Optional
+
+from pydantic import BaseModel, Field
+
+from app.schemas.enquetes import Texte
+
+
+class QuotaIn(BaseModel):
+    description: Texte
+    # Vérifiée par services/conditions.py.
+    definition: dict[str, Any]
+
+
+class QuotaUpdate(BaseModel):
+    description: Optional[Texte] = None
+    definition: Optional[dict[str, Any]] = None
+    est_actif: Optional[bool] = None
+
+
+class ObjectifIn(BaseModel):
+    cible: int = Field(ge=0, le=1_000_000)
+
+
+class ObjectifOut(BaseModel):
+    membre_id: int
+    username: str
+    retire: bool
+    cible: int
+    # Soumissions du membre et des personnes placées sous lui.
+    realises: int
+    a_evaluer: int
+    # En pour cent, non plafonné. Vide si la cible est 0.
+    taux: Optional[float]
+
+
+class QuotaOut(BaseModel):
+    id: int
+    description: str
+    definition: dict[str, Any]
+    est_actif: bool
+    signalements: list[str]
+    # Sur les soumissions que le membre connecté peut voir.
+    realises: int
+    a_evaluer: int
+    objectifs: list[ObjectifOut]
