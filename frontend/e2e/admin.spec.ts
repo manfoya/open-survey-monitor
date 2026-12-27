@@ -66,6 +66,10 @@ test("préparer une enquête de bout en bout", async ({ page }) => {
 
   await test.step("régler la source sans jamais revoir le secret", async () => {
     await detail.getByRole("button", { name: "Régler la source" }).click();
+    await expect(dialogue).toContainText("Demandez ces informations à la personne qui gère CSWeb.");
+    for (const aide of ["L'adresse utilisée par les tablettes", "MENAGES_DICT", "en lecture seule"]) {
+      await expect(dialogue).toContainText(aide);
+    }
     await dialogue.getByLabel("Adresse du serveur CSWeb").fill("https://csweb.exemple.invalid");
     await dialogue.getByLabel("Dictionnaire").fill("FICTIF_DICT");
     await dialogue.getByLabel("Identifiant CSWeb").fill("lecteur.fictif");
@@ -84,6 +88,17 @@ test("préparer une enquête de bout en bout", async ({ page }) => {
     await expect(detail.getByRole("alert")).toBeVisible();
   });
 
+  await test.step("renommer l'enquête", async () => {
+    await detail.getByRole("button", { name: "Renommer", exact: true }).click();
+    await dialogue.getByLabel("Nouveau nom de l'enquête").fill("Enquête Renommée");
+    await dialogue.getByRole("button", { name: "Enregistrer le nom" }).click();
+    await expect(detail.getByRole("heading", { name: "Enquête Renommée" })).toBeVisible();
+    await detail.getByRole("button", { name: "Renommer", exact: true }).click();
+    await dialogue.getByLabel("Nouveau nom de l'enquête").fill("Enquête Neuve");
+    await dialogue.getByRole("button", { name: "Enregistrer le nom" }).click();
+    await expect(detail.getByRole("heading", { name: "Enquête Neuve" })).toBeVisible();
+  });
+
   await test.step("activer puis terminer", async () => {
     await detail.getByRole("button", { name: "Activer l'enquête" }).click();
     await dialogue.getByRole("button", { name: "Activer" }).click();
@@ -96,6 +111,7 @@ test("préparer une enquête de bout en bout", async ({ page }) => {
     await dialogue.getByRole("button", { name: "Oui, terminer" }).click();
     await expect(page.getByRole("link", { name: /Enquête Neuve/ })).toContainText("Terminée");
     await expect(detail.getByRole("button", { name: "Régler la source" })).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: "Renommer", exact: true })).toHaveCount(0);
     await expect(detail.getByRole("checkbox", { name: "Collecter des fiches" })).toBeDisabled();
   });
 });

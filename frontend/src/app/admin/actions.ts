@@ -51,6 +51,15 @@ export async function changerStatut(enqueteId: number, statut: StatutEnquete) {
   });
 }
 
+export async function renommerEnquete(enqueteId: number, donnees: FormData) {
+  return tenter(async () => {
+    await api(`/admin/enquetes/${entier(enqueteId)}`, {
+      method: "PATCH",
+      corps: { nom: texte(donnees, "nom") },
+    });
+  });
+}
+
 export async function reglerSource(enqueteId: number, donnees: FormData): Promise<Resultat> {
   const username = texte(donnees, "username");
   // Un mot de passe peut commencer ou finir par une espace.

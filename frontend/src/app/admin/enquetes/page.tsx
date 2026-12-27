@@ -22,6 +22,7 @@ import {
   nommerResponsable,
   reglerNiveau,
   reglerSource,
+  renommerEnquete,
   renommerNiveau,
   supprimerNiveau,
 } from "../actions";
@@ -69,6 +70,16 @@ function BoutonsDeStatut({ enquete }: { enquete: EnqueteAdmin }) {
   const passer = (statut: StatutEnquete) => changerStatut.bind(null, enquete.id, statut);
   return (
     <div className="flex flex-wrap gap-3">
+      {enquete.statut !== "terminee" ? (
+        <ActionEnDialogue
+          bouton="Renommer"
+          titre={`Renommer « ${enquete.nom} »`}
+          valider="Enregistrer le nom"
+          action={renommerEnquete.bind(null, enquete.id)}
+        >
+          <Champ libelle="Nouveau nom de l'enquête" name="nom" defaultValue={enquete.nom} required />
+        </ActionEnDialogue>
+      ) : null}
       {enquete.statut === "preparation" ? (
         <ActionEnDialogue
           bouton="Activer l'enquête"
@@ -142,24 +153,28 @@ function BlocSource({
               valider="Enregistrer"
               action={reglerSource.bind(null, enquete.id)}
             >
+              <p>Demandez ces informations à la personne qui gère CSWeb.</p>
               <Champ
                 libelle="Adresse du serveur CSWeb"
                 name="adresse"
                 type="url"
                 defaultValue={source.config?.adresse}
                 required
+                aide="L'adresse utilisée par les tablettes, en https:// (exemple : https://csweb.exemple.invalid)."
               />
               <Champ
                 libelle="Dictionnaire"
                 name="dictionnaire"
                 defaultValue={source.config?.dictionnaire}
                 required
+                aide="Le nom interne du questionnaire dans CSWeb, par exemple MENAGES_DICT."
               />
               <Champ
                 libelle="Identifiant CSWeb"
                 name="username"
                 autoComplete="off"
                 required={!source.secret_defini}
+                aide="Un compte créé dans CSWeb, réservé à l'application et en lecture seule, pas un compte d'ici (exemple : suivi_lecture)."
               />
               <Champ
                 libelle="Mot de passe CSWeb"
@@ -167,11 +182,11 @@ function BlocSource({
                 type="password"
                 autoComplete="new-password"
                 required={!source.secret_defini}
-                aide={
+                aide={`Celui de ce compte CSWeb.${
                   source.secret_defini
-                    ? "Laissez les deux vides pour garder ceux enregistrés. Si l'adresse ou le dictionnaire change, saisissez-les à nouveau."
-                    : undefined
-                }
+                    ? " Laissez l'identifiant et le mot de passe vides pour garder ceux enregistrés. Si l'adresse ou le dictionnaire change, saisissez-les à nouveau."
+                    : ""
+                }`}
               />
             </ActionEnDialogue>
           ) : null}
