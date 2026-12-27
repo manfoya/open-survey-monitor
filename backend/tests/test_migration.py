@@ -11,6 +11,7 @@ REVISION = "a1f3c9d27b40"
 PRECEDENTE = "684e78f11427"
 NOUVELLES_TABLES = {
     "enquetes", "niveaux", "membres", "variables", "modalites", "soumissions", "synchros",
+    "regles", "controles", "evaluations", "zones", "affectations",
 }
 
 
@@ -34,7 +35,7 @@ def test_migration_down_and_up(db, database):
 
         # variables et modalites reprennent leur place : ce sont les anciennes.
         restantes = NOUVELLES_TABLES & set(inspect(database).get_table_names())
-        assert restantes == {"variables", "modalites"}
+        assert restantes == {"variables", "modalites", "zones", "affectations"}
         assert "slug" in {c["name"] for c in inspect(database).get_columns("variables")}
         with database.connect() as conn:
             comptes = {
@@ -50,3 +51,22 @@ def test_migration_down_and_up(db, database):
         alembic("upgrade", "head")
 
     assert NOUVELLES_TABLES <= set(inspect(database).get_table_names())
+
+
+def test_the_new_right_is_given_to_existing_first_levels(db, database):
+    with database.begin() as conn:
+        conn.execute(text("INSERT INTO enquetes (id, nom, type_source) VALUES (900, 'f', 'cspro')"))
+    try:
+        alembic("downgrade", "f4a1d6e85c29")
+        with database.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO niveaux (id, enquete_id, position, nom, droits) VALUES "
+                "(900, 900, 1, 'a', '{collecter}'), (901, 900, 2, 'b', '{collecter}')"
+            ))
+    finally:
+        alembic("upgrade", "head")
+
+    with database.connect() as conn:
+        droits = dict(conn.execute(text("SELECT position, droits FROM niveaux")).all())
+    assert "rejeter_valides" in droits[1]
+    assert droits[2] == ["collecter"]

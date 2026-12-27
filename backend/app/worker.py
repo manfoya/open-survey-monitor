@@ -16,7 +16,7 @@ from sqlalchemy import text
 from app.core.database import SessionLocal, engine
 # Tous les modèles, pour que SQLAlchemy résolve leurs relations.
 from app.models import (  # noqa: F401
-    dictionary, donnees, enquetes, message, quotas, settings, survey, users, zones,
+    controles, dictionary, donnees, enquetes, message, quotas, settings, survey, users, zones,
 )
 from app.services.synchro import executer, marquer_interrompues, planifier, prendre_en_charge
 

@@ -32,6 +32,7 @@ class Droit(str, enum.Enum):
     voir_details_controles = "voir_details_controles"
     evaluer_soumissions = "evaluer_soumissions"
     valider_invalides = "valider_invalides"
+    rejeter_valides = "rejeter_valides"
     gerer_membres = "gerer_membres"
     gerer_quotas = "gerer_quotas"
     gerer_zones = "gerer_zones"
