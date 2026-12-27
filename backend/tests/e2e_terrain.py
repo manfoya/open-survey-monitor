@@ -8,6 +8,7 @@ placés autour de la semaine en cours ; frontend/e2e/outils.ts fait le même cal
 - « Enquête Énorme » : plus de fiches que la carte n'en montre.
 - « Enquête Équipe » : les tests y changent l'équipe.
 - « Enquête Quotas » : les tests y créent des quotas et des objectifs.
+- « Enquête Réglages » : les tests y changent les réglages.
 """
 
 from datetime import datetime, time, timedelta, timezone
@@ -225,6 +226,36 @@ def _quotas(db, lundi):
     db.commit()
 
 
+def _reglages(db, lundi):
+    """Les tests y changent les réglages."""
+    objet = _enquete(db, "Enquête Réglages", [
+        ("Chef d'équipe", ["gerer_zones"]),
+        ("Enquêteur", ["collecter"]),
+    ])
+    directrice = fabriques.membre(db, objet, "r.directrice", 1)
+    fabriques.membre(db, objet, "r.chef", 2, directrice)
+    agent = fabriques.membre(db, objet, "r.agent", 3, directrice, code_agent="040")
+    _variables(db, objet, ["SEXE"])
+    db.add(VariableEnquete(
+        enquete_id=objet.id, nom_source="ETAT", libelle="Résultat de la visite",
+        type="texte", ordre=3,
+    ))
+    for n, (minutes, resultat) in enumerate([(6, "01"), (30, "01"), (30, "02")]):
+        _fiche(db, objet, f"r-{n}", agent, lundi, 9 + n, minutes=minutes)
+    db.flush()
+    for soumission in db.query(Soumission).filter_by(enquete_id=objet.id):
+        n = int(soumission.id_source[-1])
+        soumission.reponses = {**soumission.reponses, "ETAT": "02" if n == 2 else "01"}
+    db.add(Synchro(
+        enquete_id=objet.id, origine=OrigineSynchro.planifiee, etat=EtatSynchro.echec,
+        fin=datetime.now(timezone.utc), suppressions_refusees=12,
+        erreur="La synchro supprimerait 12 soumissions.", illisibles=1,
+        fiches_illisibles=[{"id_source": "fiche-cassee", "raison": "Variable AGE illisible."}],
+    ))
+    db.commit()
+    recalculer(db, objet.id)
+
+
 def remplir(db):
     lundi = _lundi_dernier()
     _terrain(db, lundi)
@@ -232,6 +263,7 @@ def remplir(db):
     _close(db, lundi)
     _equipe(db, lundi)
     _quotas(db, lundi)
+    _reglages(db, lundi)
     _enorme(db, lundi)
     vide = _enquete(db, "Enquête Vide", [("Enquêteur", ["collecter"])])
     fabriques.membre(db, vide, "v.directrice", 1)

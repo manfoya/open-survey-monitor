@@ -296,7 +296,7 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - L'admin ne donne pas un code détenu par quelqu'un d'autre ni un code qui a des fiches, et le refus est le même dans les deux cas. Pour choisir le chef, `GET /admin/enquetes/{id}/membres` ne donne que l'identifiant et le niveau des membres actifs.
 - `/admin` renvoie vers `/admin/enquetes`.
 - Une confirmation est demandée avant de terminer une enquête, désactiver un compte ou remplacer un responsable principal.
-- Les cases d'un niveau s'enregistrent à chaque appui. Le droit `exporter_fiches` est visible mais ne se change pas ici. Une enquête terminée se lit seulement et peut être rouverte.
+- Les cases d'un niveau s'enregistrent à chaque appui. Le droit `exporter_fiches` est visible mais ne se change pas au portail (il se coche dans Réglages, par le responsable principal). Une enquête terminée se lit seulement et peut être rouverte.
 - Le secret d'une source n'est jamais réaffiché : des champs vides le conservent.
 - La liste des comptes (`GET /api/v1/admin/comptes`) donne le nom des enquêtes de chacun (membres non retirés), et rien de leur contenu.
 - Pas encore dans l'interface : le réglage d'une source Kobo, le changement du nom ou du fuseau d'une enquête.
@@ -351,6 +351,13 @@ Sur téléphone, les filtres de Fiches et de Carte sont repliés derrière un bo
 - Le code se choisit parmi les codes reçus libres ou se saisit ; la page dit s'il est réservé ou s'il a déjà des fiches.
 - Les zones d'une personne s'affectent ici avec `gerer_zones`, et depuis Réglages (pour qui n'a pas `gerer_membres`).
 - `GET /{enquete_id}/fiches-concernees` (`gerer_membres`, `gerer_zones` ou `gerer_regles`) : le nombre de fiches de toute l'enquête, pour prévenir avant un changement qui recalcule les contrôles. Seul ce nombre est donné.
+
+### Page Réglages
+- Parties : Contrôles, Variables et Synchro (`gerer_regles`), Zones (`gerer_zones`), Niveaux et Exports (niveau 1). Une enquête terminée se lit, sans bouton de modification.
+- Avant un changement qui recalcule toutes les fiches (règle, fonction, format ou statuts d'une variable, zone utilisée, affectation), une confirmation donne le nombre de fiches et rappelle que les rejets faits à la main restent.
+- Un changement non enregistré est signalé et demandé avant de quitter la page (lien, déconnexion, changement d'enquête, fermeture ou rechargement). Le bouton « Précédent » du navigateur n'est pas retenu.
+- `GET /{enquete_id}/zones` dit pour chaque zone si on peut la modifier (`modifiable`) et si elle a des affectations (`utilisee`). Une zone se place en touchant la carte ou par latitude et longitude.
+- Chaque trace d'export porte `filtres_texte`, les filtres en français.
 
 ### Valeurs reçues
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.

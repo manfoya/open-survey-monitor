@@ -2,11 +2,10 @@
 
 import { useState, useTransition } from "react";
 
-import { ActionEnDialogue } from "@/composants/action-en-dialogue";
-import { Alerte, Champ } from "@/composants/ui";
 import type { Droit, Niveau } from "@/lib/types";
 
-import { ajouterNiveau, reglerNiveau, renommerNiveau, supprimerNiveau } from "../actions";
+import { ActionEnDialogue, type Resultat } from "./action-en-dialogue";
+import { Alerte, Champ } from "./ui";
 
 const DROITS: { droit: Droit; nom: string }[] = [
   { droit: "collecter", nom: "Collecter des fiches" },
@@ -54,14 +53,27 @@ function Case({
   );
 }
 
+/** Les niveaux et leurs droits, au portail admin comme dans les réglages. */
 export function Niveaux({
-  enqueteId,
   niveaux,
   lectureSeule,
+  exportModifiable = false,
+  ajouter,
+  regler: enregistrer,
+  renommer,
+  supprimer,
 }: {
-  enqueteId: number;
   niveaux: Niveau[];
   lectureSeule: boolean;
+  /** Seul le responsable principal accorde le droit d'exporter. */
+  exportModifiable?: boolean;
+  ajouter: (donnees: FormData) => Promise<Resultat>;
+  regler: (
+    niveauId: number,
+    changements: { droits?: Droit[]; multi_enquetes?: boolean },
+  ) => Promise<Resultat>;
+  renommer: (niveauId: number, donnees: FormData) => Promise<Resultat>;
+  supprimer: (niveauId: number) => Promise<Resultat>;
 }) {
   const [choisiId, setChoisiId] = useState(niveaux[0]?.id);
   const [erreur, setErreur] = useState("");
@@ -75,12 +87,12 @@ export function Niveaux({
   function regler(changements: { droits?: Droit[]; multi_enquetes?: boolean }) {
     setErreur("");
     demarrer(async () => {
-      const resultat = await reglerNiveau(enqueteId, niveau.id, changements);
+      const resultat = await enregistrer(niveau.id, changements);
       if (resultat.erreur) setErreur(resultat.erreur);
     });
   }
 
-  // Le droit d'export est renvoyé tel quel : seul le responsable principal le change.
+  // Au portail admin, le droit d'export est renvoyé tel quel.
   const basculer = (droit: Droit) =>
     regler({
       droits: niveau.droits.includes(droit)
@@ -99,7 +111,7 @@ export function Niveaux({
             bouton="Ajouter un niveau"
             titre="Ajouter un niveau"
             valider="Ajouter"
-            action={ajouterNiveau.bind(null, enqueteId)}
+            action={ajouter}
           >
             <Champ libelle="Nom du niveau" name="nom" required />
             <p className="text-[15px]">Il est placé sous les autres, sans aucun droit.</p>
@@ -154,10 +166,13 @@ export function Niveaux({
         />
         <Case
           nom={
-            premier ? "Exporter les fiches" : "Exporter les fiches (accordé par le responsable principal)"
+            premier || exportModifiable
+              ? "Exporter les fiches"
+              : "Exporter les fiches (accordé par le responsable principal)"
           }
           cochee={premier || niveau.droits.includes("exporter_fiches")}
-          bloquee
+          bloquee={premier || fige || !exportModifiable}
+          surClic={() => basculer("exporter_fiches")}
         />
       </div>
       <p className="mt-3 text-[15px]">
@@ -173,7 +188,7 @@ export function Niveaux({
             bouton="Renommer ce niveau"
             titre={`Renommer « ${niveau.nom} »`}
             valider="Renommer"
-            action={renommerNiveau.bind(null, enqueteId, niveau.id)}
+            action={(donnees) => renommer(niveau.id, donnees)}
           >
             <Champ libelle="Nouveau nom" name="nom" defaultValue={niveau.nom} required />
           </ActionEnDialogue>
@@ -184,7 +199,7 @@ export function Niveaux({
               variante="retrait"
               titre={`Supprimer « ${niveau.nom} » ?`}
               valider="Oui, supprimer"
-              action={supprimerNiveau.bind(null, enqueteId, niveau.id)}
+              action={() => supprimer(niveau.id)}
             >
               <p>Seul un niveau sans aucun membre peut être supprimé.</p>
             </ActionEnDialogue>

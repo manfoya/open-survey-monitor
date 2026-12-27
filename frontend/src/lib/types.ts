@@ -32,6 +32,7 @@ export type Enquete = {
   statut: StatutEnquete;
   fuseau_horaire: string;
   type_source: TypeSource;
+  synchro_intervalle_minutes: number | null;
 };
 
 export type EnqueteAdmin = Enquete & { responsable: Compte | null };
@@ -70,6 +71,7 @@ export type Synchro = {
   illisibles: number;
   fiches_illisibles: { id_source: string; raison: string }[];
   erreur: string | null;
+  suppressions_refusees: number | null;
 };
 
 export type EtatFiche = "valide" | "invalide" | "a_evaluer" | "partiel" | "refus" | "statut_vide";
@@ -254,3 +256,53 @@ export type Message = {
 };
 
 export type PageMessages = { total: number; page: number; taille: number; elements: Message[] };
+
+export type TypeRegle =
+  | "duree_minimale"
+  | "heures_travail"
+  | "jours_interdits"
+  | "gps"
+  | "max_par_jour"
+  | "doublon";
+
+export type Regle = {
+  type: TypeRegle;
+  active: boolean;
+  parametres: {
+    minutes?: number;
+    debut?: string;
+    fin?: string;
+    jours_semaine?: number[];
+    dates?: string[];
+    maximum?: number;
+    variables_ignorees?: string[];
+  };
+};
+
+export type Variable = {
+  id: number;
+  nom_source: string;
+  libelle: string;
+  type: string;
+  fonction: string | null;
+  format_date: string | null;
+  valeurs_statut: Record<string, string[]> | null;
+  absente_de_la_source: boolean;
+  repetee: boolean;
+};
+
+export type ValeursRecues = {
+  variable: string | null;
+  valeurs: { valeur: string; fiches: number }[];
+  coupee: boolean;
+};
+
+export type TraceExport = {
+  id: number;
+  username: string;
+  fait_le: string;
+  filtres_texte: string;
+  fiches: number;
+};
+
+export type PageExports = { total: number; page: number; taille: number; elements: TraceExport[] };

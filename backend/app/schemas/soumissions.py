@@ -201,6 +201,8 @@ class ExportOut(BaseModel):
     fait_le: datetime
     # Seulement les filtres utilisés.
     filtres: dict[str, Any]
+    # Les mêmes, en français.
+    filtres_texte: str
     fiches: int
 
 

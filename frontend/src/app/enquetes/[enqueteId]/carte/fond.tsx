@@ -1,16 +1,14 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 
 import type * as Leaflet from "leaflet";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
+import { useCarte } from "@/composants/carte-leaflet";
 import { COULEURS_POINTS, NOMS_ETATS, numero } from "@/lib/format";
 import type { Point, Zone } from "@/lib/types";
-
-type Carte = { L: typeof Leaflet; map: Leaflet.Map };
 
 // Les noms viennent de la base : toujours du texte, jamais du HTML.
 function element(classes: string, visible: string, lu: string) {
@@ -42,36 +40,9 @@ export function Fond({
   adresse: string;
 }) {
   const conteneur = useRef<HTMLDivElement>(null);
-  const [carte, setCarte] = useState<Carte | null>(null);
-  const [fondAbsent, setFondAbsent] = useState(false);
+  const { carte, fondAbsent } = useCarte(conteneur);
   const cadre = useRef<string | null>(null);
   const router = useRouter();
-
-  useEffect(() => {
-    let map: Leaflet.Map | null = null;
-    let abandonne = false;
-    async function ouvrir() {
-      // Leaflet lit « window » dès son chargement ; le regroupement s'accroche à lui.
-      const L = (await import("leaflet")).default;
-      await import("leaflet.markercluster");
-      if (abandonne || !conteneur.current) return;
-      map = L.map(conteneur.current).setView([0, 0], 2);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution:
-          '&copy; les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      })
-        .on("tileerror", () => setFondAbsent(true))
-        .on("tileload", () => setFondAbsent(false))
-        .addTo(map);
-      setCarte({ L, map });
-    }
-    ouvrir();
-    return () => {
-      abandonne = true;
-      map?.remove();
-    };
-  }, []);
 
   useEffect(() => {
     if (!carte) return;

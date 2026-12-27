@@ -227,12 +227,16 @@ def lister_exports(
     db: Session = Depends(get_db),
 ):
     total, elements = export.lister_traces(db, membre.enquete_id, page, taille)
+    noms = evaluations.noms_des_membres(
+        db, {e.filtres["membre_id"] for e in elements if "membre_id" in e.filtres}
+    )
     return PageExports(
         total=total, page=page, taille=taille,
         elements=[
             ExportOut(
                 id=e.id, membre_id=e.membre_id, username=e.membre.user.username,
                 fait_le=e.fait_le, filtres=e.filtres, fiches=e.fiches,
+                filtres_texte=export.decrire_filtres(e.filtres, noms),
             )
             for e in elements
         ],
