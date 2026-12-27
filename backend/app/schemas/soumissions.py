@@ -143,6 +143,26 @@ class AgentsParJour(Bilan):
     sans_date: Comptes
 
 
+class FicheSurCarte(BaseModel):
+    id: int
+    etat: str
+    membre_id: Optional[int]
+    agent: Optional[str]
+
+
+class Point(FicheSurCarte):
+    latitude: float
+    longitude: float
+
+
+class Points(BaseModel):
+    points: list[Point]
+    # Vrai s'il y en a plus que la liste n'en montre.
+    coupe: bool
+    sans_position: list[FicheSurCarte]
+    sans_position_coupe: bool
+
+
 class DecisionIn(BaseModel):
     decision: Decision
     # Celle de la soumission telle qu'elle a été lue.

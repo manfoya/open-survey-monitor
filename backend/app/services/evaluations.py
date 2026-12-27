@@ -1,6 +1,7 @@
 # backend/app/services/evaluations.py
 """Consultation des soumissions selon la hiérarchie, et décisions humaines."""
 
+import enum
 import hashlib
 import hmac
 import json
@@ -44,6 +45,33 @@ def _visibles(db: Session, moi: Membre):
     if moi.niveau.position != 1:
         requete = requete.filter(Soumission.membre_id.in_(_places_sous(db, moi) | {moi.id}))
     return requete
+
+
+class EtatFiche(str, enum.Enum):
+    """La validité d'une fiche complète, sinon ce qui l'empêche d'en avoir une."""
+
+    valide = "valide"
+    invalide = "invalide"
+    a_evaluer = "a_evaluer"
+    partiel = "partiel"
+    refus = "refus"
+    statut_vide = "statut_vide"
+
+
+def etat_de(statut, validite) -> EtatFiche:
+    if validite:
+        return EtatFiche(validite.value)
+    if statut in (StatutSoumission.partiel, StatutSoumission.refus):
+        return EtatFiche(statut.value)
+    return EtatFiche.statut_vide
+
+
+def condition_etat(etat: EtatFiche):
+    if etat in (EtatFiche.partiel, EtatFiche.refus):
+        return Soumission.statut == StatutSoumission(etat.value)
+    if etat == EtatFiche.statut_vide:
+        return Soumission.statut.is_(None)
+    return Soumission.validite == Validite(etat.value)
 
 
 @dataclass

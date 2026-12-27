@@ -12,9 +12,12 @@ from app.models.donnees import Soumission, Validite
 from app.models.enquetes import Droit, Membre, Niveau
 from app.models.users import User
 from app.services.enquetes import descendants
-from app.services.evaluations import filtrees, jour_sql
+from app.services.evaluations import (
+    EtatFiche, Filtres, condition_etat, etat_de, filtrees, jour_sql, noms_des_membres,
+)
 
 JOURS_MAX = 31
+POINTS_MAX = 5000
 
 
 def _compte() -> dict:
@@ -93,4 +96,45 @@ def agents_par_jour(db: Session, moi: Membre, du: date, au: date) -> dict:
         "sans_membre": _bilan(par_membre.get(None, {}), jours)
         if moi.niveau.position == 1 else None,
         "sans_date": {"total": sans_date[0], "a_evaluer": sans_date[1]},
+    }
+
+
+def points(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche = None) -> dict:
+    """
+    Les fiches non supprimées à placer sur la carte, et à part celles sans position.
+    Seules les colonnes utiles sont lues, jamais les réponses.
+    """
+    requete = filtrees(db, moi, filtres).filter(Soumission.supprimee_le.is_(None))
+    if etat:
+        requete = requete.filter(condition_etat(etat))
+    localisee = Soumission.latitude.isnot(None) & Soumission.longitude.isnot(None)
+
+    def lire(condition):
+        lignes = (
+            requete.filter(condition)
+            .with_entities(
+                Soumission.id, Soumission.latitude, Soumission.longitude,
+                Soumission.statut, Soumission.validite, Soumission.membre_id,
+            )
+            .order_by(Soumission.id).limit(POINTS_MAX + 1).all()
+        )
+        return lignes[:POINTS_MAX], len(lignes) > POINTS_MAX
+
+    places, coupe = lire(localisee)
+    sans_position, sans_position_coupe = lire(~localisee)
+    noms = noms_des_membres(db, {l.membre_id for l in places + sans_position})
+
+    def fiche(ligne):
+        return {
+            "id": ligne.id, "etat": etat_de(ligne.statut, ligne.validite),
+            "membre_id": ligne.membre_id, "agent": noms.get(ligne.membre_id),
+        }
+
+    return {
+        "points": [
+            {**fiche(l), "latitude": l.latitude, "longitude": l.longitude} for l in places
+        ],
+        "coupe": coupe,
+        "sans_position": [fiche(l) for l in sans_position],
+        "sans_position_coupe": sans_position_coupe,
     }

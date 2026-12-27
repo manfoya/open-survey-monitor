@@ -290,6 +290,9 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Sont listés les membres visibles dont le niveau a `collecter`, et tout membre visible, même retiré, qui a des fiches sur la période. Chacun compte ses propres fiches, pas celles de son équipe.
 - Les totaux sont ceux des membres. Les fiches sans membre (niveau 1 seulement) et les fiches sans jour (toutes périodes) sont données à part.
 
+### Points de la carte
+`GET /{enquete_id}/soumissions/points`, avec les filtres des listes et `etat` (`valide`, `invalide`, `a_evaluer`, `partiel`, `refus` ou `statut_vide`) : pour chaque fiche non supprimée, identifiant, position, état, membre et agent, sans aucune réponse. Les fiches sans position sont dans une seconde liste, sans position. Chaque liste a 5 000 lignes au maximum, avec son indicateur de coupure (`coupe`, `sans_position_coupe`).
+
 ### Valeurs reçues
 Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris), sur les fiches non supprimées, les plus fréquentes d'abord, 500 au maximum, avec `coupee` s'il y en a d'autres. `variable` est vide si aucune variable n'a la fonction.
 - `GET /{enquete_id}/valeurs-recues/agent` (`gerer_membres`) : les codes libres, ceux du membre connecté et ceux des personnes placées sous lui, membres retirés compris ; tous pour le niveau 1. Pour chacun : le nombre de fiches et `libre`. Un code détenu par quelqu'un d'autre n'apparaît pas. Un code gardé par un membre retiré n'est pas libre.
