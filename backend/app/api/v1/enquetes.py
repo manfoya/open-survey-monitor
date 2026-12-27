@@ -2,17 +2,17 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps_enquetes import exiger_droit, exiger_responsable, get_membre, get_non_admin
 from app.connecteurs import creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.models.enquetes import Droit, Enquete, Membre
-from app.models.donnees import StatutSoumission, VariableEnquete
+from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, PageSoumissions, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
@@ -231,18 +231,3 @@ def planifier_synchro(
     enquete.synchro_intervalle_minutes = donnees.intervalle_minutes
     db.commit()
     return enquete
-
-
-@router.get("/{enquete_id}/soumissions", response_model=PageSoumissions)
-def lister_soumissions(
-    page: int = Query(1, ge=1, le=1_000_000),
-    taille: int = Query(50, ge=1, le=200),
-    statut: Optional[StatutSoumission] = None,
-    inclure_supprimees: bool = False,
-    membre: Membre = Depends(get_membre),
-    db: Session = Depends(get_db),
-):
-    total, elements = regles.lister_soumissions(
-        db, membre, page, taille, statut, inclure_supprimees
-    )
-    return {"total": total, "page": page, "taille": taille, "elements": elements}
