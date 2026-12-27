@@ -147,6 +147,7 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 
 ### Réglage de la source
 - Seul l'admin règle la source : `config_source` (non secret) et `secret_source`, chiffré avec `SOURCE_SECRET_KEY`, différente de `SECRET_KEY` et obligatoire.
+- Changer `config_source` oblige à ressaisir le secret, pour ne pas envoyer un ancien mot de passe à une nouvelle adresse.
 - Le secret n'est jamais renvoyé par l'API, ni écrit dans un journal ou un message d'erreur.
 - L'admin peut tester la connexion. L'admin et les membres ayant `gerer_regles` peuvent importer les variables sans synchro, aussi en préparation, sans voir la source ni son secret.
 - Une variable disparue de la source est signalée, jamais effacée. L'import garde les réglages déjà faits.

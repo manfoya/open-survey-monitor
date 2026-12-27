@@ -46,14 +46,30 @@ def test_secret_is_stored_encrypted_and_never_returned(db, base):
     assert dechiffrer(chiffre) == SECRET
 
 
-def test_secret_is_kept_when_not_sent(db, base):
+def test_secret_is_kept_when_the_config_does_not_change(db, base):
     objet, _, moi = base
     client.put(adresse(objet), headers=entetes(moi), json=REGLAGE)
 
-    client.put(adresse(objet), headers=entetes(moi), json={"config": {}})
+    reponse = client.put(adresse(objet), headers=entetes(moi), json={"config": REGLAGE["config"]})
 
+    assert reponse.status_code == 200
     db.expire_all()
     assert dechiffrer(db.get(Enquete, objet.id).secret_source) == SECRET
+
+
+def test_changing_the_config_requires_the_secret_again(db, base):
+    objet, _, moi = base
+    client.put(adresse(objet), headers=entetes(moi), json=REGLAGE)
+    nouvelle = {"adresse": "https://autre.exemple"}
+
+    refus = client.put(adresse(objet), headers=entetes(moi), json={"config": nouvelle})
+
+    assert refus.status_code == 400
+    assert client.get(adresse(objet), headers=entetes(moi)).json()["config"] == REGLAGE["config"]
+    accepte = client.put(
+        adresse(objet), headers=entetes(moi), json={"config": nouvelle, "secret": SECRET}
+    )
+    assert accepte.json()["config"] == nouvelle
 
 
 def test_refused_secret_is_not_echoed(base):

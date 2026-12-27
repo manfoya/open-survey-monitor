@@ -173,6 +173,15 @@ def lire_source(enquete_id: int, db: Session = Depends(get_db)):
 def regler_source(enquete_id: int, donnees: SourceIn, db: Session = Depends(get_db)):
     enquete = regles.verrouiller_enquete(db, enquete_id)
     regles.verifier_modifiable(enquete)
+    # Un ancien mot de passe ne doit pas partir vers une nouvelle adresse.
+    if (
+        donnees.secret is None
+        and enquete.secret_source is not None
+        and donnees.config != enquete.config_source
+    ):
+        raise HTTPException(
+            status_code=400, detail="La configuration change : saisissez à nouveau le secret."
+        )
     enquete.config_source = donnees.config
     if donnees.secret is not None:
         enquete.secret_source = chiffrer(donnees.secret) if donnees.secret else None
