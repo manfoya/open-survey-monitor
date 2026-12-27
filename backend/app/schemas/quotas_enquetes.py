@@ -40,6 +40,7 @@ class QuotaOut(BaseModel):
     description: str
     definition: dict[str, Any]
     est_actif: bool
+    createur_id: Optional[int]
     signalements: list[str]
     # Sur les soumissions que le membre connecté peut voir.
     realises: int

@@ -113,7 +113,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `evaluations` | soumission_id, membre_id (qui décide), decision (validee, rejetee), motif, decide_le, problemes (acceptés), reponses_empreinte |
 | `zones` | enquete_id, nom, latitude, longitude, rayon_metres |
 | `affectations` | enquete_id, zone_id, membre_id, date_debut, date_fin, est_active |
-| `quotas` | enquete_id, description, definition (JSONB), est_actif |
+| `quotas` | enquete_id, description, definition (JSONB), est_actif, createur_id (vers membres) |
 | `objectifs_quota` | enquete_id, quota_id, membre_id, cible |
 | `messages` | enquete_id, expediteur, cible (tous, un niveau ou un membre), titre, contenu |
 | `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, erreur, suppressions_acceptees, suppressions_refusees |
@@ -299,7 +299,7 @@ Un quota est un objectif sur toute l'enquête (ex. « 200 femmes interrogées pa
 
 ### Droits
 - `gerer_quotas` crée un quota et fixe les objectifs des personnes placées sous soi ; le niveau 1 fixe ceux de tous, le sien compris.
-- Un quota n'est modifié ou désactivé que si tous ses objectifs concernent des personnes placées sous soi ; le niveau 1 le peut toujours. Il n'est jamais supprimé.
+- Un quota n'est modifié ou désactivé que par son créateur ou une personne placée au-dessus de lui, et seulement si tous ses objectifs concernent des personnes placées sous soi. Le niveau 1 le peut toujours. Il n'est jamais supprimé.
 - Un membre retiré ne reçoit pas de nouvel objectif. Une cible à 0 est permise.
 - Chacun voit les quotas, avec le comptage des soumissions qu'il peut voir, ses objectifs et ceux de ses équipes. L'admin ne voit rien.
 

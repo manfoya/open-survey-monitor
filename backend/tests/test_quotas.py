@@ -186,7 +186,7 @@ def test_a_target_is_a_positive_number(base, cible):
 
 
 def test_a_quota_is_changed_only_if_all_its_targets_are_below(base):
-    quota = creer(base).json()["id"]
+    quota = creer(base, "chef").json()["id"]
     fixer(base, quota, "principale", "agent")
     renommer = {"description": "Renommé"}
 
@@ -285,3 +285,28 @@ def test_a_validated_then_rejected_submission(db, base):
     assert (lire(base)[0]["realises"], lire(base)[0]["a_evaluer"]) == (0, 1)
     assert decider("validee", "vue") == (1, 0)
     assert decider("rejetee", "inventée") == (0, 0)
+
+
+def test_a_quota_is_changed_by_its_creator_someone_above_or_the_first_level(db, base):
+    base["sous_chef"] = base["agent"]
+    base["agent"].niveau.droits = ["collecter", "gerer_quotas"]
+    db.commit()
+    du_chef = creer(base, "chef").json()
+    du_sous_chef = creer(base, "sous_chef").json()["id"]
+    assert du_chef["createur_id"] == base["chef"].id
+
+    def renommer(qui, quota):
+        return appeler(base, qui, "PATCH", f"/{quota}", description="Renommé").status_code
+
+    assert renommer("chef", du_chef["id"]) == 200
+    assert renommer("principale", du_chef["id"]) == 200
+    assert renommer("voisin", du_chef["id"]) == 403          # même niveau, autre branche
+    assert renommer("sous_chef", du_chef["id"]) == 403       # placé en dessous
+    assert renommer("chef", du_sous_chef) == 200             # au-dessus du créateur
+    assert renommer("voisin", du_sous_chef) == 403
+
+
+def test_a_quota_of_the_first_level_is_not_changed_from_below(base):
+    quota = creer(base, "principale").json()["id"]
+
+    assert appeler(base, "chef", "PATCH", f"/{quota}", est_actif=False).status_code == 403
