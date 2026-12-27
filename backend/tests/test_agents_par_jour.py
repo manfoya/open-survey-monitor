@@ -66,8 +66,6 @@ def test_every_day_for_every_member_with_zeros(base):
     assert membres(reponse) == {
         "agent": (3, 1, [2, 0, 1]), "autre": (1, 0, [0, 1, 0]), "chef": (1, 0, [0, 1, 0]),
         "inactif": (0, 0, [0, 0, 0]),
-        # Le niveau 1 a tous les droits, donc aussi collecter.
-        "principale": (0, 0, [0, 0, 0]),
     }
     corps = reponse.json()
     assert totaux(corps) == (5, 1, [2, 2, 1])
@@ -84,6 +82,14 @@ def test_only_oneself_and_below(base):
     assert totaux(reponse.json()) == (4, 1, [2, 1, 1])
     assert reponse.json()["sans_membre"] is None
     assert reponse.json()["sans_date"] == {"total": 1, "a_evaluer": 0}
+
+
+def test_the_first_level_appears_only_with_sheets(base):
+    assert "principale" not in membres(lire(base))
+
+    base["fiche"](base["principale"], 2)
+
+    assert membres(lire(base))["principale"] == (1, 0, [0, 1, 0])
 
 
 def test_a_removed_member_appears_only_with_sheets(base):

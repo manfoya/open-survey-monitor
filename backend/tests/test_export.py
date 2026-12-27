@@ -206,9 +206,10 @@ def cree(monkeypatch):
     origine = export._ecrire
 
     def espion(chemin, dossier, *reste):
-        origine(chemin, dossier, *reste)
+        nombre = origine(chemin, dossier, *reste)
         vus.append((dossier, stat.S_IMODE(os.stat(dossier).st_mode),
                     stat.S_IMODE(os.stat(chemin).st_mode)))
+        return nombre
 
     monkeypatch.setattr(export, "_ecrire", espion)
     return vus
@@ -334,3 +335,56 @@ def test_migration_gives_the_right_to_existing_first_levels(db):
 
     assert droits_de(db, objet, 1).count("exporter_fiches") == 1
     assert "exporter_fiches" not in droits_de(db, objet, 2)
+
+
+def traces(base, qui="principale"):
+    return client.get(url(base["objet"], "/exports"), headers=entetes(base[qui].user))
+
+
+def test_filtered_by_state_like_the_map(base):
+    assert [f["id_source"] for f in fiches(exporter(base, etat="invalide"))] == ["s1"]
+    assert [f["id_source"] for f in fiches(exporter(base, etat="statut_vide"))] == ["s2", "s3"]
+    assert exporter(base, etat="inconnu").status_code == 422
+
+
+def test_each_export_leaves_a_trace_without_content(base):
+    exporter(base)
+    exporter(base, "chef", du="2026-01-05", au="2026-01-05", etat="invalide")
+    exporter(base, membre_id=base["chef"].id, avec_equipe=True)
+
+    corps = traces(base).json()
+
+    assert corps["total"] == 3
+    assert [(e["username"], e["fiches"], e["filtres"]) for e in corps["elements"]] == [
+        ("principale", 2, {"membre_id": base["chef"].id, "avec_equipe": True}),
+        ("chef", 1, {"du": "2026-01-05", "au": "2026-01-05", "etat": "invalide"}),
+        ("principale", 3, {}),
+    ]
+    assert set(corps["elements"][0]) == {
+        "id", "membre_id", "username", "fait_le", "filtres", "fiches"
+    }
+    assert "=1+1" not in traces(base).text
+
+
+def test_only_the_first_level_sees_the_traces(base):
+    assert traces(base, "chef").status_code == 403
+
+
+def test_a_refused_export_leaves_no_trace(base):
+    exporter(base, "agent")
+    exporter(base, "chef", membre_id=base["autre"].id)
+
+    assert traces(base).json()["total"] == 0
+
+
+def test_no_file_without_a_trace(base, monkeypatch):
+    avant = dossiers()
+
+    def panne(*_):
+        raise RuntimeError("panne fictive")
+
+    monkeypatch.setattr(export, "tracer", panne)
+    with pytest.raises(RuntimeError):
+        exporter(base)
+
+    assert dossiers() == avant

@@ -74,7 +74,7 @@ def agents_par_jour(db: Session, moi: Membre, du: date, au: date) -> dict:
         else descendants(tous, moi.id) | {moi.id}
     )
     fiches_membres = (
-        db.query(Membre, User.username, Niveau.droits)
+        db.query(Membre, User.username, Niveau)
         .join(User, User.id == Membre.user_id).join(Niveau, Niveau.id == Membre.niveau_id)
         .filter(Membre.id.in_(visibles)).order_by(User.username).all()
     )
@@ -83,9 +83,12 @@ def agents_par_jour(db: Session, moi: Membre, du: date, au: date) -> dict:
             "membre_id": m.id, "agent": username, "retire": m.retire_le is not None,
             **_bilan(par_membre.get(m.id, {}), jours),
         }
-        for m, username, droits in fiches_membres
-        if m.id in par_membre
-        or (m.retire_le is None and Droit.collecter.value in droits)
+        for m, username, niveau in fiches_membres
+        if m.id in par_membre or (
+            # Le niveau 1 a tous les droits sans forcément collecter.
+            m.retire_le is None and niveau.position != 1
+            and Droit.collecter.value in niveau.droits
+        )
     ]
 
     sans_date = presentes.filter(jour_sql(moi).is_(None)).with_entities(*comptes).one()

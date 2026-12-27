@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Connexion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div ref="{{ racine }}" style="min-height: {{ hauteur }}; box-sizing: border-box; display: flex; flex-direction: column; background-color: #ffffff; color: {{ t.i }}; font-family: 'Atkinson Hyperlegible', Verdana, sans-serif; font-size: 16px; line-height: 1.4">
+
+<main style="flex: 1; display: grid; grid-template-columns: {{ colonnes }}; grid-template-rows: {{ rangs }}">
+<section style="background-color: {{ t.b }}; color: #ffffff; padding: {{ haut }} {{ cote }}; display: flex; flex-direction: column; justify-content: flex-end"><div style="font: 700 {{ gros }}/1.02 'Zilla Slab', Georgia, serif; max-width: 11ch">Open Survey Monitor</div></section>
+<section style="padding: {{ haut }} {{ cote }}; display: flex; align-items: {{ place }}; background-image: repeating-linear-gradient(#ffffff 0 33px, {{ t.l }} 33px 34px)"><form style="width: 100%; max-width: 420px; background-color: #ffffff; border: 2px solid {{ t.i }}; padding: 26px; box-sizing: border-box"><h1 style="margin: 0 0 20px; font: 700 34px/1.05 'Zilla Slab', Georgia, serif">Connexion</h1>
+<label style="font-weight: 700">Identifiant<input autocomplete="username" style="display: block; width: 100%; box-sizing: border-box; min-height: 48px; border: 2px solid {{ t.i }}; background-color: #ffffff; color: {{ t.i }}; font: 17px 'Atkinson Hyperlegible', sans-serif; padding: 8px 12px; margin: 6px 0 16px"></label>
+<label style="font-weight: 700">Mot de passe<input type="{{ typeMdp }}" autocomplete="current-password" style="display: block; width: 100%; box-sizing: border-box; min-height: 48px; border: 2px solid {{ t.i }}; background-color: #ffffff; color: {{ t.i }}; font: 17px 'Atkinson Hyperlegible', sans-serif; padding: 8px 12px; margin: 6px 0 16px"></label>
+<label style="display: flex; align-items: center; gap: 10px; margin: -4px 0 20px"><input type="checkbox" onChange="{{ montrer }}" style="width: 22px; height: 22px; accent-color: {{ t.b }}">Afficher le mot de passe</label>
+<button type="button" style="min-height: 48px; border: 2px solid {{ t.i }}; background-color: {{ t.i }}; color: #ffffff; font: 700 17px 'Zilla Slab', Georgia, serif; padding: 0 20px; cursor: pointer; width: 100%; min-height: 54px">Se connecter</button>
+<p style="margin: 18px 0 0; font-size: 15px">Mot de passe oublié ? Demandez à l'administrateur.</p></form></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":null},"couleur":{"editor":"enum","options":["petrole","nuit","terre","prune"],"default":"petrole"},"hauteur":{"editor":null},"fiche":{"editor":null},"$preview":{"width":1360,"height":860}}'>
+const TEINTES = {
+  petrole: { b: '#0b5a66', i: '#12323a', s: '#45636b', l: '#d8ebec', f: '#9cc6ca', c: '#eaf5f5', p: '#5f96a0' },
+  nuit: { b: '#1b2a4e', i: '#1b2a4e', s: '#4a5a80', l: '#dbe8f6', f: '#a9c4e4', c: '#edf4fb', p: '#6f8bb5' },
+  terre: { b: '#c43d0a', i: '#1b2a4e', s: '#4a5a80', l: '#dbe8f6', f: '#a9c4e4', c: '#edf4fb', p: '#6f8bb5' },
+  prune: { b: '#6d2150', i: '#32182a', s: '#6b4d62', l: '#f3e1ec', f: '#d9b3ca', c: '#faf1f6', p: '#a87494' },
+};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { largeur: 0, voir: false };
+    this.racine = (el) => { this.el = el; };
+  }
+  componentDidMount() {
+    const ici = this.el && this.el.querySelector('nav [aria-current=page]');
+    if (ici && ici.parentElement) ici.parentElement.scrollLeft = Math.max(0, ici.offsetLeft - 120);
+    if (this.props.mode || !this.el || typeof ResizeObserver === 'undefined') return;
+    this.ro = new ResizeObserver(() => { const l = this.el ? this.el.clientWidth : 0; if (l && l !== this.state.largeur) this.setState({ largeur: l }); });
+    this.ro.observe(this.el);
+  }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  renderVals() {
+    const s = this.state, l = s.largeur || 1360;
+    const mode = this.props.mode ?? (l < 700 ? 'tel' : l < 1100 ? 'tab' : 'pc');
+    const petit = mode === 'tel', pc = mode === 'pc';
+    const t = TEINTES[this.props.couleur] ?? TEINTES.petrole;
+    return {
+      t, racine: this.racine, hauteur: this.props.hauteur ?? '860px', marge: petit ? '16px' : '26px', petit, grand: !petit, large: pc, etroit: !pc,
+      colonnes: petit ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1.15fr)', rangs: petit ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)', haut: petit ? '34px' : '60px', cote: petit ? '16px' : pc ? '70px' : '32px', gros: petit ? '44px' : pc ? '88px' : '56px', place: petit ? 'flex-start' : 'center',
+      typeMdp: s.voir ? 'text' : 'password', montrer: () => this.setState({ voir: !s.voir }),
+    };
+  }
+}
+</script>
+</body>
+</html>

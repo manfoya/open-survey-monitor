@@ -119,6 +119,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `objectifs_quota` | enquete_id, quota_id, membre_id, cible |
 | `messages` | enquete_id, expediteur_id (vers membres), cible (tous, niveau ou membre), cible_id, cible_nom, titre, contenu, envoye_le |
 | `messages_destinataires` | message_id, membre_id, enquete_id |
+| `exports` | enquete_id, membre_id, fait_le, filtres (JSONB), fiches |
 | `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, illisibles, fiches_illisibles, erreur, suppressions_acceptees, suppressions_refusees |
 
 ### Contraintes
@@ -289,7 +290,7 @@ Seules les soumissions complètes et non supprimées ont une validité.
 
 ### Agents par jour
 `GET /{enquete_id}/soumissions/agents-par-jour?du=&au=`, 31 jours au maximum : par membre et par jour (tous les jours de la période, zéros compris), le nombre de fiches non supprimées, quel que soit leur statut, et le nombre à évaluer, avec les totaux par membre, par jour et général.
-- Sont listés les membres visibles dont le niveau a `collecter`, et tout membre visible, même retiré, qui a des fiches sur la période. Chacun compte ses propres fiches, pas celles de son équipe.
+- Sont listés les membres visibles dont le niveau a `collecter`, et tout membre visible, même retiré, qui a des fiches sur la période. Le niveau 1, qui a tous les droits, n'apparaît que s'il a des fiches. Chacun compte ses propres fiches, pas celles de son équipe.
 - Les totaux sont ceux des membres. Les fiches sans membre (niveau 1 seulement) et les fiches sans jour (toutes périodes) sont données à part.
 
 ### Points de la carte
@@ -308,7 +309,8 @@ Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris
 - Un membre retiré n'a plus accès à ses messages ; s'il revient, il les retrouve.
 
 ### Export Excel
-`GET /{enquete_id}/soumissions/export.xlsx` (`exporter_fiches`), aussi sur une enquête terminée : une ligne par fiche visible et non supprimée, avec les filtres `membre_id`, `avec_equipe`, `du` et `au` des listes.
+`GET /{enquete_id}/soumissions/export.xlsx` (`exporter_fiches`), aussi sur une enquête terminée : une ligne par fiche visible et non supprimée, avec les filtres `membre_id`, `avec_equipe`, `du` et `au` des listes, et `etat` comme la carte.
+- Chaque export laisse une trace : qui, quand, quels filtres et combien de fiches, jamais le contenu. Pas de fichier si la trace ne s'enregistre pas. `GET /{enquete_id}/exports` la donne au niveau 1 seulement, les plus récents d'abord.
 - Colonnes : id, id_source, agent, code, zone, jour, début, fin, durée (en minutes), état, problèmes, décision, auteur, date, motif (la dernière décision), puis les variables importantes présentes dans la source, en libellé, sinon en valeur brute. Plusieurs réponses sont séparées par `; ` (les choix d'une même occurrence par `, `). Dates et heures dans le fuseau de l'enquête.
 - Sans `voir_details_controles`, les problèmes et les motifs sont vides.
 - Tout est écrit comme du texte : ni formule, ni lien, ni nombre (`007` reste `007`). Un texte trop long pour une cellule est coupé et se termine par `[…coupé]`. Au-delà d'un million de fiches, l'export est refusé : filtrer la période.

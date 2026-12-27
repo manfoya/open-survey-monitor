@@ -163,6 +163,23 @@ class Points(BaseModel):
     sans_position_coupe: bool
 
 
+class ExportOut(BaseModel):
+    id: int
+    membre_id: int
+    username: str
+    fait_le: datetime
+    # Seulement les filtres utilisés.
+    filtres: dict[str, Any]
+    fiches: int
+
+
+class PageExports(BaseModel):
+    total: int
+    page: int
+    taille: int
+    elements: list[ExportOut]
+
+
 class DecisionIn(BaseModel):
     decision: Decision
     # Celle de la soumission telle qu'elle a été lue.
