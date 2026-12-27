@@ -11,10 +11,11 @@ from app.services.conversion import convertir
 from app.services.variables import lister_variables
 
 
-def rattacher(db: Session, enquete_id: int):
+def rattacher(db: Session, enquete_id: int) -> bool:
     """
     Chaque soumission appartient au membre qui détient son code agent, même retiré.
-    Sans détenteur, elle reste sans membre.
+    Sans détenteur, elle reste sans membre. Vrai si l'une d'elles change de membre ;
+    le recalcul des contrôles reste à la charge de l'appelant.
     """
     db.flush()
     detenteur = (
@@ -22,12 +23,12 @@ def rattacher(db: Session, enquete_id: int):
         .where(Membre.enquete_id == enquete_id, Membre.code_agent == Soumission.code_agent)
         .scalar_subquery()
     )
-    db.execute(
+    changees = db.execute(
         update(Soumission)
         .where(Soumission.enquete_id == enquete_id, Soumission.membre_id.is_distinct_from(detenteur))
         .values(membre_id=detenteur)
     )
-    recalculer(db, enquete_id)
+    return changees.rowcount > 0
 
 
 def reconvertir(db: Session, enquete: Enquete):
@@ -39,3 +40,4 @@ def reconvertir(db: Session, enquete: Enquete):
         for nom, valeur in colonnes.items():
             setattr(soumission, nom, valeur)
     rattacher(db, enquete.id)
+    recalculer(db, enquete.id)

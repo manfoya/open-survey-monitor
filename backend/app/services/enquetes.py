@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.enquetes import (
     NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
 )
+from app.models.controles import AffectationZone
 from app.models.donnees import Soumission
 from app.models.users import User
 from app.services.controles import recalculer
@@ -343,6 +344,20 @@ def _verifier_code(
     return concernees
 
 
+def _actualiser_controles(db: Session, enquete_id: int, chef_change: bool):
+    """
+    Après l'ajout ou la modification d'un membre : le recalcul complet n'a lieu que si
+    une soumission change de membre, ou si une zone peut changer (les zones se
+    transmettent par la chaîne des chefs).
+    """
+    soumissions_deplacees = rattacher(db, enquete_id)
+    zones_possibles = chef_change and db.query(AffectationZone.id).filter_by(
+        enquete_id=enquete_id, est_active=True
+    ).first() is not None
+    if soumissions_deplacees or zones_possibles:
+        recalculer(db, enquete_id)
+
+
 def ajouter_membre(
     db: Session, enquete: Enquete, acteur: Membre,
     username: str, niveau_id: int, chef_id=None, code_agent=None, confirmer=False,
@@ -364,6 +379,8 @@ def ajouter_membre(
     concernees = _verifier_code(db, niveau, code_agent, membre, acteur, confirmer)
     verifier_multi(db, user.id, enquete.id, niveau.multi_enquetes)
 
+    # Une nouvelle ligne n'a ni soumissions ni équipe : son chef ne change rien.
+    chef_change = membre is not None and membre.chef_id != chef_id
     if not membre:
         membre = Membre(user_id=user.id, enquete_id=enquete.id)
         db.add(membre)
@@ -371,7 +388,7 @@ def ajouter_membre(
     membre.chef_id = chef_id
     membre.code_agent = code_agent
     membre.retire_le = None
-    rattacher(db, enquete.id)
+    _actualiser_controles(db, enquete.id, chef_change)
     return membre, concernees
 
 
@@ -400,10 +417,11 @@ def modifier_membre(
     if niveau.id != membre.niveau_id:
         verifier_multi(db, membre.user_id, enquete.id, niveau.multi_enquetes)
 
+    chef_change = chef_id != membre.chef_id
     membre.niveau_id = niveau.id
     membre.chef_id = chef_id
     membre.code_agent = code_agent
-    rattacher(db, enquete.id)
+    _actualiser_controles(db, enquete.id, chef_change)
     return concernees
 
 

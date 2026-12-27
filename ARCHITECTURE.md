@@ -202,7 +202,7 @@ Une petite fonction par règle. Une règle par type et par enquête, inactive pa
 - Résultats possibles d'une règle : `reussi`, `echoue`, `a_evaluer`.
 - `a_evaluer` : la donnée nécessaire est absente ou illisible (ex. pas de GPS). Un supérieur doit trancher à la main.
 - Une soumission partielle n'est pas une soumission suspecte : les deux sont comptées à part.
-- Les contrôles sont recalculés dans la transaction de la synchro, et à chaque changement d'une règle, d'une variable, d'une zone, d'une affectation, d'un code agent, d'un chef ou du fuseau.
+- Les contrôles sont recalculés dans la transaction de la synchro, et à chaque changement d'une règle, d'une variable, d'une zone, d'une affectation, d'un code agent, d'un chef ou du fuseau. Ajouter ou modifier un membre ne recalcule que si une soumission change de membre, ou si un chef change alors que l'enquête a des affectations actives.
 
 ### Les règles
 Toutes les heures et tous les jours sont ceux du fuseau de l'enquête. Le jour d'une soumission est sa date d'entretien, sinon le jour de son début.
