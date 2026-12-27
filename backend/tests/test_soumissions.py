@@ -79,10 +79,10 @@ def test_admin_and_outsiders_see_no_submission(db, base):
 def test_another_survey_is_never_mixed_in(db, base):
     autre = enquete(db, nom="Autre")
     chef = membre(db, autre, "autre_chef", 1)
-    soumission(db, autre, "agent_a", chef, reponses={"q": "autre"})
+    etrangere = soumission(db, autre, "agent_a", chef, reponses={"q": "autre"})
 
     elements = lire(base, "principale").json()["elements"]
 
-    assert [e["reponses"] for e in elements] == [{}] * 4
+    assert len(elements) == 4 and etrangere.id not in [e["id"] for e in elements]
     assert client.get(url(autre, "/soumissions"),
                       headers=entetes(base["principale"].user)).status_code == 404

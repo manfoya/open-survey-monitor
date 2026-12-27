@@ -5,6 +5,10 @@ import hashlib
 import hmac
 import json
 from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date
+from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import Date, cast, func, or_
@@ -14,8 +18,9 @@ from app.core.security import SECRET_KEY
 from app.models.controles import Decision, Evaluation
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
+from app.models.users import User
 from app.services.controles import (
-    appliquer_validite, empreinte, evaluable, problemes, validite_machine,
+    Zonage, appliquer_validite, empreinte, evaluable, jour_entretien, problemes, validite_machine,
 )
 from app.services.enquetes import descendants, verifier_modifiable
 
@@ -41,6 +46,68 @@ def _visibles(db: Session, moi: Membre):
     return requete
 
 
+@dataclass
+class Filtres:
+    """Ce qui restreint les fiches affichées, en plus de la visibilité."""
+
+    membre_id: Optional[int] = None
+    avec_equipe: bool = False
+    du: Optional[date] = None
+    au: Optional[date] = None
+
+
+def jour_sql(moi: Membre):
+    """Le jour d'une soumission : date d'entretien, sinon jour du début dans le fuseau."""
+    return func.coalesce(
+        Soumission.date_entretien,
+        cast(func.timezone(moi.enquete.fuseau_horaire, Soumission.debut), Date),
+    )
+
+
+def filtrees(db: Session, moi: Membre, filtres: Filtres = None):
+    """Les fiches visibles qui passent les filtres."""
+    requete = _visibles(db, moi)
+    if filtres is None:
+        return requete
+    if filtres.du and filtres.au and filtres.au < filtres.du:
+        raise HTTPException(status_code=400, detail="La fin précède le début.")
+    if filtres.membre_id is not None:
+        tous = db.query(Membre).filter(Membre.enquete_id == moi.enquete_id).all()
+        visibles = (
+            {m.id for m in tous} if moi.niveau.position == 1
+            else descendants(tous, moi.id) | {moi.id}
+        )
+        if filtres.membre_id not in visibles:
+            raise HTTPException(status_code=404, detail="Membre introuvable")
+        choisis = {filtres.membre_id}
+        if filtres.avec_equipe:
+            choisis |= descendants(tous, filtres.membre_id)
+        requete = requete.filter(Soumission.membre_id.in_(choisis))
+    if filtres.du:
+        requete = requete.filter(jour_sql(moi) >= filtres.du)
+    if filtres.au:
+        requete = requete.filter(jour_sql(moi) <= filtres.au)
+    return requete
+
+
+def noms_des_membres(db: Session, ids: set) -> dict:
+    """{membre_id: identifiant du compte}"""
+    ids = ids - {None}
+    if not ids:
+        return {}
+    return dict(
+        db.query(Membre.id, User.username).join(User, User.id == Membre.user_id)
+        .filter(Membre.id.in_(ids))
+    )
+
+
+def zones_du_jour(zonage: Zonage, soumission: Soumission, fuseau: ZoneInfo) -> list:
+    jour = jour_entretien(soumission, fuseau)
+    if not soumission.membre_id or not jour:
+        return []
+    return sorted(zonage.zones(soumission.membre_id, jour), key=lambda z: z.id)
+
+
 def _paginer(requete, page: int, taille: int):
     total = requete.count()
     elements = (
@@ -54,9 +121,9 @@ def _paginer(requete, page: int, taille: int):
 
 def lister(
     db: Session, moi: Membre, page: int, taille: int,
-    statut=None, validite=None, inclure_supprimees=False,
+    statut=None, validite=None, inclure_supprimees=False, filtres: Filtres = None,
 ):
-    requete = _visibles(db, moi)
+    requete = filtrees(db, moi, filtres)
     if statut:
         requete = requete.filter(Soumission.statut == statut)
     if validite:
@@ -66,9 +133,9 @@ def lister(
     return _paginer(requete, page, taille)
 
 
-def a_evaluer(db: Session, moi: Membre, page: int, taille: int):
+def a_evaluer(db: Session, moi: Membre, page: int, taille: int, filtres: Filtres = None):
     """Celles que je peux voir, sauf les miennes."""
-    requete = _visibles(db, moi).filter(
+    requete = filtrees(db, moi, filtres).filter(
         Soumission.validite == Validite.a_evaluer,
         Soumission.supprimee_le.is_(None),
         or_(Soumission.membre_id.is_(None), Soumission.membre_id != moi.id),
@@ -82,9 +149,9 @@ CLES_VALIDITE = {
 }
 
 
-def nombres(db: Session, moi: Membre) -> dict:
+def nombres(db: Session, moi: Membre, filtres: Filtres = None) -> dict:
     lignes = (
-        _visibles(db, moi).filter(Soumission.supprimee_le.is_(None))
+        filtrees(db, moi, filtres).filter(Soumission.supprimee_le.is_(None))
         .with_entities(Soumission.statut, Soumission.validite, func.count())
         .group_by(Soumission.statut, Soumission.validite).all()
     )
@@ -108,10 +175,7 @@ def par_jour(db: Session, moi: Membre) -> dict:
     Soumissions ayant une validité, par jour d'entretien (sinon jour du début, dans le
     fuseau de l'enquête). Le jour d'une décision ne compte jamais.
     """
-    jour = func.coalesce(
-        Soumission.date_entretien,
-        cast(func.timezone(moi.enquete.fuseau_horaire, Soumission.debut), Date),
-    ).label("jour")
+    jour = jour_sql(moi).label("jour")
     lignes = (
         _visibles(db, moi)
         .filter(Soumission.validite.isnot(None), Soumission.supprimee_le.is_(None))
