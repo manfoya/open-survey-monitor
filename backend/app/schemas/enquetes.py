@@ -101,3 +101,10 @@ class NiveauOut(BaseModel):
 
 class ResponsableIn(BaseModel):
     username: Texte
+
+
+class MoiOut(BaseModel):
+    membre_id: int
+    niveau: NiveauOut
+    chef_id: Optional[int]
+    code_agent: Optional[str]

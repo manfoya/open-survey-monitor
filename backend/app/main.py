@@ -5,7 +5,7 @@ import os
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.deps import get_admin, get_ancien_user
-from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys, admin
+from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys, admin, enquetes
 
 app = FastAPI(
     title="Open Survey Monitor API",
@@ -45,6 +45,8 @@ app.include_router(surveys.router, prefix="/api/v1/surveys", tags=["Enquêtes"],
 app.include_router(
     admin.router, prefix="/api/v1/admin", tags=["Administration"], dependencies=[Depends(get_admin)]
 )
+
+app.include_router(enquetes.router, prefix="/api/v1/enquetes", tags=["Enquêtes et membres"])
 
 @app.get("/")
 def read_root():

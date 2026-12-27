@@ -55,3 +55,10 @@ def membre(db, objet, username, position, chef=None, droits=None, code_agent=Non
     db.add(ligne)
     db.commit()
     return ligne
+
+
+URL = "/api/v1/enquetes"
+
+
+def url(objet, suite=""):
+    return f"{URL}/{objet.id}{suite}"
