@@ -29,7 +29,7 @@ def login_for_access_token(
     
     # 2. Vérification (Existence + Mot de passe)
     # On utilise une seule erreur générique pour ne pas aider un attaquant à deviner si le user existe.
-    if not user or not verify_password(form_data.password, user.password_hash):
+    if not user or not verify_password(form_data.password, user.password_hash) or not user.est_actif:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
