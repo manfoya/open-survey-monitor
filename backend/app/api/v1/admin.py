@@ -8,8 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_password_hash
+from app.models.enquetes import Enquete
 from app.models.users import User
-from app.schemas.enquetes import CompteCreate, CompteOut, CompteUpdate
+from app.schemas.enquetes import (
+    CompteCreate, CompteOut, CompteUpdate,
+    EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
+)
+from app.services import enquetes as regles
 
 router = APIRouter()
 
@@ -59,3 +64,44 @@ def modifier_compte(compte_id: int, donnees: CompteUpdate, db: Session = Depends
         compte.password_hash = get_password_hash(donnees.password)
     db.commit()
     return compte
+
+
+def _detail(db: Session, enquete: Enquete) -> EnqueteAdminOut:
+    sortie = EnqueteAdminOut(**EnqueteOut.model_validate(enquete).model_dump())
+    membre = regles.responsable(db, enquete.id)
+    if membre:
+        sortie.responsable = CompteOut.model_validate(membre.user)
+    return sortie
+
+
+@router.get("/enquetes", response_model=List[EnqueteAdminOut])
+def lister_enquetes(db: Session = Depends(get_db)):
+    return [_detail(db, enquete) for enquete in db.query(Enquete).order_by(Enquete.id)]
+
+
+@router.post("/enquetes", response_model=EnqueteAdminOut, status_code=201)
+def creer_enquete(donnees: EnqueteCreate, db: Session = Depends(get_db)):
+    enquete = regles.creer_enquete(db, **donnees.model_dump())
+    db.commit()
+    return _detail(db, enquete)
+
+
+@router.get("/enquetes/{enquete_id}", response_model=EnqueteAdminOut)
+def lire_enquete(enquete_id: int, db: Session = Depends(get_db)):
+    enquete = db.query(Enquete).filter(Enquete.id == enquete_id).first()
+    if not enquete:
+        raise HTTPException(status_code=404, detail="Enquête introuvable")
+    return _detail(db, enquete)
+
+
+@router.patch("/enquetes/{enquete_id}", response_model=EnqueteAdminOut)
+def modifier_enquete(enquete_id: int, donnees: EnqueteUpdate, db: Session = Depends(get_db)):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    if donnees.nom is not None or donnees.fuseau_horaire is not None:
+        regles.verifier_modifiable(enquete)
+        enquete.nom = donnees.nom or enquete.nom
+        enquete.fuseau_horaire = donnees.fuseau_horaire or enquete.fuseau_horaire
+    if donnees.statut is not None:
+        regles.changer_statut(db, enquete, donnees.statut)
+    db.commit()
+    return _detail(db, enquete)

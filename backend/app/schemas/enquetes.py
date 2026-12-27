@@ -1,8 +1,11 @@
 # backend/app/schemas/enquetes.py
 
 from typing import Annotated, Optional
+from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+
+from app.models.enquetes import FUSEAU_PAR_DEFAUT, StatutEnquete, TypeSource
 
 Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -10,6 +13,12 @@ Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 def _mot_de_passe_non_vide(valeur):
     if valeur is not None and not valeur.strip():
         raise ValueError("Le mot de passe ne peut pas être vide.")
+    return valeur
+
+
+def _fuseau_connu(valeur):
+    if valeur is not None and valeur not in available_timezones():
+        raise ValueError("Fuseau horaire inconnu.")
     return valeur
 
 
@@ -35,3 +44,33 @@ class CompteOut(BaseModel):
     username: str
     est_admin: bool
     est_actif: bool
+
+
+class EnqueteCreate(BaseModel):
+    nom: Texte
+    type_source: TypeSource
+    fuseau_horaire: str = FUSEAU_PAR_DEFAUT
+
+    _fuseau = field_validator("fuseau_horaire")(_fuseau_connu)
+
+
+class EnqueteUpdate(BaseModel):
+    nom: Optional[Texte] = None
+    fuseau_horaire: Optional[str] = None
+    statut: Optional[StatutEnquete] = None
+
+    _fuseau = field_validator("fuseau_horaire")(_fuseau_connu)
+
+
+class EnqueteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nom: str
+    statut: StatutEnquete
+    fuseau_horaire: str
+    type_source: TypeSource
+
+
+class EnqueteAdminOut(EnqueteOut):
+    responsable: Optional[CompteOut] = None
