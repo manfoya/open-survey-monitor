@@ -14,10 +14,10 @@ from app.models.controles import TypeRegle
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
 from app.schemas.soumissions import (
-    ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, SoumissionBase,
+    AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, SoumissionBase,
     SoumissionDetail, SoumissionOut, ZoneDuJour,
 )
-from app.services import evaluations, fiches
+from app.services import evaluations, fiches, tableaux
 from app.services.controles import Zonage
 from app.services.evaluations import Filtres
 
@@ -145,6 +145,16 @@ def compter(
 @router.get("/{enquete_id}/soumissions/par-jour", response_model=ParJour)
 def compter_par_jour(membre: Membre = Depends(get_membre), db: Session = Depends(get_db)):
     return evaluations.par_jour(db, membre)
+
+
+@router.get("/{enquete_id}/soumissions/agents-par-jour", response_model=AgentsParJour)
+def compter_par_agent(
+    du: date,
+    au: date,
+    membre: Membre = Depends(get_membre),
+    db: Session = Depends(get_db),
+):
+    return tableaux.agents_par_jour(db, membre, du, au)
 
 
 @router.get("/{enquete_id}/soumissions/{soumission_id}", response_model=SoumissionDetail)
