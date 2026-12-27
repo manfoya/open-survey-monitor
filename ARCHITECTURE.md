@@ -288,6 +288,14 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - L'adresse demandée avant la connexion est reprise seulement si elle reste dans l'application (un chemin, jamais une autre origine).
 - Une session refusée par l'API (jeton périmé, mot de passe changé, compte désactivé) ramène à la connexion avec un message, et le cookie est effacé (`/deconnexion`, sans effet sur une session encore valable).
 
+### Portail admin
+- Deux pages, Enquêtes et Comptes, chacune avec une liste et le détail de la ligne choisie.
+- Une confirmation est demandée avant de terminer une enquête, désactiver un compte ou remplacer un responsable principal.
+- Les cases d'un niveau s'enregistrent à chaque appui. Le droit `exporter_fiches` est visible mais ne se change pas ici. Une enquête terminée se lit seulement et peut être rouverte.
+- Le secret d'une source n'est jamais réaffiché : des champs vides le conservent.
+- La liste des comptes (`GET /api/v1/admin/comptes`) donne le nom des enquêtes de chacun (membres non retirés), et rien de leur contenu.
+- Pas encore dans l'interface : le réglage d'une source Kobo, le changement du nom ou du fuseau d'une enquête.
+
 ### Fiche d'une soumission
 - Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
 - Une variable absente de la source reste dans la liste, sans être affichée. Une enquête terminée ne permet plus de changer la liste.

@@ -45,6 +45,11 @@ class CompteOut(BaseModel):
     est_actif: bool
 
 
+class CompteAdminOut(CompteOut):
+    # Les noms des enquêtes dont le compte est membre, rien de leur contenu.
+    enquetes: list[str] = []
+
+
 class EnqueteCreate(BaseModel):
     nom: Texte
     type_source: TypeSource
