@@ -129,7 +129,8 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 - `synchros` : une seule en attente ou en cours par enquête.
 - `regles` : (enquete_id, type) unique. `controles` : (soumission_id, type_regle) unique.
 - `affectations` : la zone et le membre appartiennent à la même enquête.
-- Les tables `ancien_variables`, `ancien_modalites`, `ancien_zones` et `ancien_affectations` servent à l'ancienne application jusqu'à l'étape 7.
+- `objectifs_quota` : (quota_id, membre_id) unique ; le quota et le membre appartiennent à la même enquête.
+- Les tables `ancien_variables`, `ancien_modalites`, `ancien_zones`, `ancien_affectations`, `ancien_quotas` et `ancien_user_quotas` servent à l'ancienne application jusqu'à l'étape 7.
 - Les dates avec heure sont stockées avec fuseau (`timestamptz`). Les règles de jour et d'heure utilisent le fuseau de l'enquête.
 
 ### Principes
