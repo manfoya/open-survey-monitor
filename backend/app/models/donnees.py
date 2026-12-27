@@ -166,6 +166,9 @@ class Synchro(Base):
     dates_illisibles = Column(Integer, nullable=False, default=0, server_default="0")
     gps_illisibles = Column(Integer, nullable=False, default=0, server_default="0")
     caracteres_nuls = Column(Integer, nullable=False, default=0, server_default="0")
+    # Questionnaires que la source n'a pas su lire, et les 20 premiers avec leur raison.
+    illisibles = Column(Integer, nullable=False, default=0, server_default="0")
+    fiches_illisibles = Column(JSONB, nullable=False, default=list, server_default="[]")
     erreur = Column(Text, nullable=True)
     # Nombre de suppressions accepté à la demande, et nombre refusé à l'échec.
     suppressions_acceptees = Column(Integer, nullable=True)

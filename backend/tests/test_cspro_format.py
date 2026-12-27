@@ -199,25 +199,43 @@ def modifiee(**changements):
 
 
 @pytest.mark.parametrize("recue", [
-    modifiee(deleted=True),
+    modifiee(partialSave="add"),
     modifiee(partialSave={"mode": "autre"}),
     modifiee(NIVEAU={"INCONNU": {"code": 1}}),
     modifiee(NIVEAU={"ID": 1}),
     modifiee(NIVEAU={"ID": {"valeur": 1}}),
     modifiee(NIVEAU={"ID": {"code": "un"}}),
+    modifiee(NIVEAU={"ID": {"code": float("nan")}}),
     modifiee(NIVEAU={"ID": [{"code": 1}]}),
     modifiee(NIVEAU={"ID": {"code": 1}, "REC": {"Q": {"code": 1}}}),
     modifiee(NIVEAU={"ID": {"code": 1}, "REC": [{}, {}]}),
     {"uuid": "u1"},
 ])
-def test_unexpected_case_is_refused_not_guessed(recue):
-    with pytest.raises(ErreurSource, match="« u1 » n'a pas la forme attendue"):
-        lire(un_niveau(item("Q")), recue)
+def test_unexpected_case_is_reported_not_guessed(recue):
+    lue = lire(un_niveau(item("Q")), recue)
+
+    assert (lue.id_source, lue.reponses) == ("u1", {}) and lue.illisible
+
+
+def test_the_reason_names_the_variable_never_the_answer():
+    lue = lire(un_niveau(item("Q")), modifiee(NIVEAU={"ID": {"code": "réponse secrète"}}))
+
+    assert lue.illisible == "ID : nombre attendu"
 
 
 def test_case_from_an_old_data_entry_version():
-    with pytest.raises(ErreurSource, match="antérieure à 8.0"):
-        lire(un_niveau(item("Q")), {"uuid": "u1", "caseids": "1", "level-1": {}})
+    lue = lire(un_niveau(item("Q")), {"uuid": "u1", "caseids": "1", "level-1": {}})
+
+    assert "antérieure à 8.0" in lue.illisible
+
+
+@pytest.mark.parametrize("recue, message", [
+    (modifiee(deleted=True), "supprimée"),
+    ({"NIVEAU": {}}, "sans identifiant"),
+])
+def test_what_shows_a_change_of_csweb_stops_the_reading(recue, message):
+    with pytest.raises(ErreurSource, match=message):
+        lire(un_niveau(item("Q")), recue)
 
 
 def test_removed_variable_is_ignored():

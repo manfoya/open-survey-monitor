@@ -225,6 +225,8 @@ class SynchroOut(BaseModel):
     dates_illisibles: int
     gps_illisibles: int
     caracteres_nuls: int
+    illisibles: int
+    fiches_illisibles: list[dict[str, str]]
     erreur: Optional[str]
     suppressions_acceptees: Optional[int]
     suppressions_refusees: Optional[int]

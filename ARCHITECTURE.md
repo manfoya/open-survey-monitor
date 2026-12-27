@@ -116,7 +116,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `quotas` | enquete_id, description, definition (JSONB), est_actif, createur_id (vers membres) |
 | `objectifs_quota` | enquete_id, quota_id, membre_id, cible |
 | `messages` | enquete_id, expediteur, cible (tous, un niveau ou un membre), titre, contenu |
-| `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, erreur, suppressions_acceptees, suppressions_refusees |
+| `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, illisibles, fiches_illisibles, erreur, suppressions_acceptees, suppressions_refusees |
 
 ### Contraintes
 - `membres` : (user_id, enquete_id) unique.
@@ -147,7 +147,7 @@ Tous les connecteurs offrent les mêmes fonctions :
 - `lister_variables()` : renvoie les variables du questionnaire.
 - `lire_soumissions()` : renvoie toutes les soumissions, brutes, par lots et dans un ordre fixe.
 
-`reponses` ne contient que les réponses aux variables du questionnaire, sans horloge, version ni autre champ technique de la source : sinon la règle doublon ne reconnaît plus deux questionnaires identiques. Un connecteur signale à part un questionnaire non terminé (`partielle`).
+`reponses` ne contient que les réponses aux variables du questionnaire, sans horloge, version ni autre champ technique de la source : sinon la règle doublon ne reconnaît plus deux questionnaires identiques. Un connecteur signale à part un questionnaire non terminé (`partielle`), et un questionnaire qu'il ne sait pas lire (`illisible` : la raison, sans aucune réponse, et sans réponses). Il ne fait pas échouer la lecture pour un seul questionnaire.
 
 Chaque variable a un type parmi `texte`, `nombre`, `liste`, `choix_multiple` (la réponse est une liste de codes), `date` et `heure` : les connecteurs n'en utilisent pas d'autres. Ils signalent aussi les variables répétées dans un même questionnaire (`repetee`). Les variables `date` et `heure` peuvent avoir un format, comme celles qui ont une fonction date, début ou fin.
 
@@ -181,7 +181,8 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 - Types : `nombre`, `texte`, `liste` (liste de valeurs sans intervalle) et `choix_multiple` (case à cocher, déclarée dans le dictionnaire ou par la règle par défaut de CSPro). Les dates et heures restent des nombres ou des textes : le responsable choisit leur format.
 - Est répétée toute variable d'un enregistrement ou d'un item à plusieurs occurrences, ou d'un niveau 2 ou 3. Sa réponse est une liste, avec un vide pour chaque occurrence sans réponse.
 - Les photos, sons, documents et tracés ne sont ni des variables ni des réponses.
-- Une fiche qui n'a pas la forme prévue par le dictionnaire fait échouer toute la lecture, avec son identifiant. Une variable retirée du dictionnaire est ignorée.
+- Une fiche qui n'a pas la forme prévue par le dictionnaire est signalée illisible (section 7), avec la variable en cause. Une variable retirée du dictionnaire est ignorée.
+- La lecture échoue en entier seulement si CSWeb lui-même répond autrement que prévu : forme d'une page ou d'un comptage, fiche supprimée malgré le filtre, fiche sans identifiant.
 
 ### Ordre et méthode
 CSPro d'abord, Kobo ensuite. Vérifier l'API de chaque outil dans sa documentation officielle avant de coder, sans deviner les adresses ni les champs.
@@ -204,6 +205,7 @@ La synchro se lance par un bouton et de façon planifiée.
 - Une soumission renvoyée deux fois à l'identique est gardée une fois. Avec un contenu différent, c'est un échec : le message donne l'identifiant, jamais les réponses. Une soumission sans identifiant est aussi un échec.
 - Une soumission qui réapparaît n'est plus marquée supprimée.
 - Si une synchro doit marquer supprimées au moins 10 soumissions et plus de 10 % des soumissions présentes, c'est un échec et rien ne change. Le message donne les nombres. Avec `gerer_regles`, on peut relancer en acceptant ce nombre de suppressions, pour cette synchro seulement. Une synchro planifiée n'accepte jamais.
+- Un questionnaire illisible ne bloque pas la synchro : l'ancienne version est gardée telle quelle et n'est pas marquée supprimée (si elle l'était, elle ne l'est plus), et rien n'est créé s'il n'y en avait pas. La synchro donne leur nombre, et les 20 premiers identifiants avec leur raison. S'il y en a au moins 10 et plus de 10 % des questionnaires lus, c'est un échec et rien ne change.
 - PostgreSQL refuse le caractère nul (U+0000) et les demi-caractères Unicode isolés : ils sont retirés à la lecture, et la synchro compte les soumissions concernées.
 - La synchro compte les lignes à statut non déclaré, à code agent inconnu, à date ou GPS illisible.
 

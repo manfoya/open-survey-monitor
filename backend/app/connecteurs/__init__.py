@@ -44,6 +44,8 @@ class SoumissionSource:
     reponses: dict
     # Vrai si la source dit que le questionnaire n'est pas terminé.
     partielle: bool = False
+    # Rempli si la source ne sait pas lire ce questionnaire : la raison, sans aucune réponse.
+    illisible: str = ""
 
 
 class Connecteur(ABC):

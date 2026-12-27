@@ -21,6 +21,10 @@ from app.services.variables import enregistrer_variables, lister_variables
 # Au-delà de ces deux seuils à la fois, les suppressions doivent être acceptées.
 SEUIL_SUPPRESSIONS = 10
 SEUIL_SUPPRESSIONS_POUR_CENT = 10
+# Au-delà de ces deux seuils à la fois, les questionnaires illisibles font échouer la synchro.
+SEUIL_ILLISIBLES = 10
+SEUIL_ILLISIBLES_POUR_CENT = 10
+ILLISIBLES_NOTES = 20
 
 
 class SuppressionsRefusees(ErreurSource):
@@ -38,6 +42,7 @@ def executer(db: Session, synchro_id: int):
     écriture, puis tout est appliqué dans une seule transaction.
     """
     enquete_id = db.get(Synchro, synchro_id).enquete_id
+    illisibles = {}
     try:
         enquete = db.get(Enquete, enquete_id)
         _verifier_active(enquete)
@@ -45,12 +50,13 @@ def executer(db: Session, synchro_id: int):
         # Pas de transaction ouverte pendant la lecture, qui peut être longue.
         db.commit()
         variables = connecteur.lister_variables()
-        lignes, nettoyees = _lire(connecteur)
+        lignes, nettoyees, illisibles = _lire(connecteur)
 
         enquete = verrouiller_enquete(db, enquete_id)
         _verifier_active(enquete)
         synchro = db.get(Synchro, synchro_id)
-        _appliquer(db, enquete, synchro, variables, lignes)
+        _noter_illisibles(synchro, enquete, illisibles)
+        _appliquer(db, enquete, synchro, variables, lignes, illisibles)
         synchro.caracteres_nuls = len(nettoyees)
         synchro.etat = EtatSynchro.reussie
         synchro.fin = func.clock_timestamp()
@@ -60,7 +66,9 @@ def executer(db: Session, synchro_id: int):
         synchro = db.get(Synchro, synchro_id)
         synchro.etat = EtatSynchro.echec
         synchro.fin = func.clock_timestamp()
-        synchro.erreur = message_sans_source(db.get(Enquete, enquete_id), erreur)
+        enquete = db.get(Enquete, enquete_id)
+        synchro.erreur = message_sans_source(enquete, erreur)
+        _noter_illisibles(synchro, enquete, illisibles)
         if isinstance(erreur, SuppressionsRefusees):
             synchro.suppressions_refusees = erreur.nombre
         db.commit()
@@ -71,46 +79,73 @@ def _verifier_active(enquete: Enquete):
         raise ErreurSource("L'enquête n'est pas active.")
 
 
+def _noter_illisibles(synchro, enquete, illisibles: dict):
+    synchro.illisibles = len(illisibles)
+    synchro.fiches_illisibles = [
+        {"id_source": i, "raison": message_sans_source(enquete, ErreurSource(raison))}
+        for i, raison in list(illisibles.items())[:ILLISIBLES_NOTES]
+    ]
+
+
 def _lire(connecteur):
     """
-    Renvoie {id_source: (réponses, partielle)} et les identifiants dont des caractères
-    nuls ont été retirés. Les répétitions identiques ne comptent qu'une fois.
+    Renvoie {id_source: (réponses, partielle)}, les identifiants dont des caractères
+    nuls ont été retirés, et {id_source: raison} pour les questionnaires illisibles.
+    Les répétitions identiques ne comptent qu'une fois.
     """
-    lignes, empreintes, nettoyees = {}, {}, set()
+    lignes, empreintes, nettoyees, illisibles = {}, {}, set(), {}
     for lot in connecteur.lire_soumissions():
         for soumission in lot:
             brut = str(soumission.id_source or "")
             id_source = sans_caracteres_nuls(brut).strip()
             if not id_source:
                 raise ErreurSource("La source renvoie une soumission sans identifiant.")
-            try:
-                reponses = sans_caracteres_nuls(soumission.reponses)
-                empreinte = json.dumps(reponses, sort_keys=True, allow_nan=False)
-            except (TypeError, ValueError):
-                raise ErreurSource(f"La soumission « {id_source} » est illisible.") from None
-            contenu = (empreinte, bool(soumission.partielle))
+            raison, contenu = soumission.illisible, None
+            if not raison:
+                try:
+                    reponses = sans_caracteres_nuls(soumission.reponses)
+                    empreinte = json.dumps(reponses, sort_keys=True, allow_nan=False)
+                    contenu = (empreinte, bool(soumission.partielle))
+                except (TypeError, ValueError):
+                    raison = "une réponse ne peut pas être enregistrée"
             if empreintes.setdefault(id_source, contenu) != contenu:
                 # Jamais les réponses dans le message : seulement l'identifiant.
                 raise ErreurSource(
                     f"La soumission « {id_source} » est renvoyée deux fois "
                     "avec un contenu différent."
                 )
+            if raison:
+                illisibles.setdefault(id_source, sans_caracteres_nuls(raison))
+                continue
             lignes[id_source] = json.loads(empreinte), contenu[1]
             if id_source != brut.strip() or reponses != soumission.reponses:
                 nettoyees.add(id_source)
-    return lignes, nettoyees
+    return lignes, nettoyees, illisibles
 
 
-def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: dict):
+def _appliquer(
+    db: Session, enquete, synchro, variables_source: list, lignes: dict, illisibles: dict
+):
     existantes = {
         s.id_source: s for s in db.query(Soumission).filter(Soumission.enquete_id == enquete.id)
     }
-    if not lignes and any(s.supprimee_le is None for s in existantes.values()):
+    total = len(lignes) + len(illisibles)
+    if (
+        len(illisibles) >= SEUIL_ILLISIBLES
+        and len(illisibles) * 100 > total * SEUIL_ILLISIBLES_POUR_CENT
+    ):
+        raise ErreurSource(
+            f"{len(illisibles)} questionnaires sur {total} sont illisibles : "
+            "rien n'a été modifié."
+        )
+    if not total and any(s.supprimee_le is None for s in existantes.values()):
         raise ErreurSource(
             "La source ne renvoie aucune soumission alors que l'enquête en contient."
         )
 
-    _verifier_suppressions(synchro, existantes, lignes)
+    # Illisible ne veut pas dire disparu.
+    recus = lignes.keys() | illisibles.keys()
+    _verifier_suppressions(synchro, existantes, recus)
 
     enregistrer_variables(db, enquete, variables_source)
     variables = lister_variables(db, enquete.id)
@@ -146,14 +181,21 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
         compteurs["dates_illisibles"] += "date_illisible" in conversion.anomalies
         compteurs["gps_illisibles"] += "gps_illisible" in conversion.anomalies
 
+    # L'ancienne version est gardée telle quelle ; sans elle, rien n'est créé.
+    for id_source in illisibles:
+        soumission = existantes.get(id_source)
+        if soumission and soumission.supprimee_le:
+            soumission.supprimee_le = None
+            compteurs["modifiees"] += 1
+
     for id_source, soumission in existantes.items():
-        if id_source not in lignes and soumission.supprimee_le is None:
+        if id_source not in recus and soumission.supprimee_le is None:
             soumission.supprimee_le = func.now()
             compteurs["supprimees"] += 1
 
     recalculer(db, enquete.id)
 
-    synchro.lues = len(lignes)
+    synchro.lues = total
     for nom in [
         "ajoutees", "modifiees", "supprimees", "statuts_non_declares",
         "codes_inconnus", "dates_illisibles", "gps_illisibles",
@@ -161,9 +203,9 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
         setattr(synchro, nom, compteurs[nom])
 
 
-def _verifier_suppressions(synchro, existantes: dict, lignes: dict):
+def _verifier_suppressions(synchro, existantes: dict, recus):
     presentes = [i for i, s in existantes.items() if s.supprimee_le is None]
-    disparues = sum(1 for i in presentes if i not in lignes)
+    disparues = sum(1 for i in presentes if i not in recus)
     if (
         disparues >= SEUIL_SUPPRESSIONS
         and disparues * 100 > len(presentes) * SEUIL_SUPPRESSIONS_POUR_CENT
