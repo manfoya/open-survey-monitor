@@ -9,7 +9,7 @@ class Zone(Base):
     Les références géographiques, ils sont souvent statique
     Ces données ne changent pas souvent (Villages, Quartiers, ).
     """
-    __tablename__ = "zones"
+    __tablename__ = "ancien_zones"
 
     id = Column(Integer, primary_key=True, index=True)
     nom_zone = Column(String, index=True, nullable=False) # Ex: "Quartier Zongo"
@@ -34,8 +34,8 @@ class Affectation(Base):
     C'est un peu comme l'ordre de mission "tel contrôleur va dans telle
     zone avec tel objectif".
     """
-    __tablename__ = "affectations"
-    __table_args__ = (UniqueConstraint('controleur_id', 'zone_id', name='uq_controleur_zone'),)
+    __tablename__ = "ancien_affectations"
+    __table_args__ = (UniqueConstraint('controleur_id', 'zone_id', name='uq_ancien_controleur_zone'),)
 
     id = Column(Integer, primary_key=True, index=True)
     
@@ -45,7 +45,7 @@ class Affectation(Base):
     
     # Où ? C'est l'id unique qui permet d'identifier la Zone, la table zone est défini 
     # précédemment
-    zone_id = Column(Integer, ForeignKey("zones.id"), nullable=False)
+    zone_id = Column(Integer, ForeignKey("ancien_zones.id"), nullable=False)
     
     # Quoi ? (objectif fixé par le directeur)
     # On  suppose que par zone affecté à une équipe, le super_admin que nous appelons
