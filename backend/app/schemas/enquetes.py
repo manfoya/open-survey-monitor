@@ -6,6 +6,7 @@ from zoneinfo import available_timezones
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 from app.core.security import verifier_mot_de_passe
+from app.models.donnees import Fonction, StatutSoumission
 from app.models.enquetes import FUSEAU_PAR_DEFAUT, Droit, StatutEnquete, TypeSource
 
 Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -180,3 +181,19 @@ class VariableOut(BaseModel):
     valeurs_statut: Optional[dict[str, list[str]]]
     absente_de_la_source: bool
     modalites: list[ModaliteOut]
+
+
+class VariableUpdate(BaseModel):
+    libelle: Optional[Texte] = None
+    fonction: Optional[Fonction] = None
+    format_date: Optional[str] = None
+    valeurs_statut: Optional[dict[StatutSoumission, list[Texte]]] = None
+
+    @field_validator("valeurs_statut")
+    def _sans_doublon(cls, valeurs):
+        if valeurs is None:
+            return None
+        toutes = [v for liste in valeurs.values() for v in liste]
+        if len(toutes) != len(set(toutes)):
+            raise ValueError("Une valeur ne peut désigner qu'un seul statut.")
+        return {statut.value: liste for statut, liste in valeurs.items()}

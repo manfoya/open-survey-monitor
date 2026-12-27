@@ -1,9 +1,12 @@
 # backend/app/services/variables.py
 """Variables d'une enquête, telles que la source les décrit."""
 
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models.donnees import ModaliteEnquete, VariableEnquete
+from app.models.donnees import Fonction, ModaliteEnquete, VariableEnquete
 from app.models.enquetes import Enquete
 
 
@@ -57,3 +60,55 @@ def _enregistrer_modalites(variable: VariableEnquete, modalites: list):
             variable.modalites.append(modalite)
         modalite.libelle = libelle
         modalite.ordre = ordre
+
+
+FONCTIONS_AVEC_FORMAT = {Fonction.date.value, Fonction.debut.value, Fonction.fin.value}
+
+
+def regler_variable(db: Session, variable: VariableEnquete, changements: dict):
+    """changements : libelle, fonction, format_date, valeurs_statut (None efface)."""
+    fonction = changements.get("fonction", variable.fonction)
+    fonction = fonction.value if isinstance(fonction, Fonction) else fonction
+
+    if fonction and fonction != variable.fonction:
+        autre = db.query(VariableEnquete).filter_by(
+            enquete_id=variable.enquete_id, fonction=fonction
+        ).first()
+        if autre:
+            raise HTTPException(
+                status_code=409,
+                detail=f"La fonction « {fonction} » est déjà portée par « {autre.nom_source} ».",
+            )
+
+    format_date = changements.get("format_date", variable.format_date)
+    if fonction not in FONCTIONS_AVEC_FORMAT:
+        if changements.get("format_date"):
+            raise HTTPException(status_code=400, detail="Un format ne concerne que les dates.")
+        format_date = None
+    elif format_date and not _format_valide(format_date, fonction):
+        raise HTTPException(status_code=400, detail="Format de date invalide.")
+
+    valeurs_statut = changements.get("valeurs_statut", variable.valeurs_statut)
+    if fonction != Fonction.statut.value:
+        if changements.get("valeurs_statut"):
+            raise HTTPException(status_code=400, detail="Ces valeurs concernent la fonction statut.")
+        valeurs_statut = None
+
+    if changements.get("libelle"):
+        variable.libelle = changements["libelle"]
+    variable.fonction = fonction
+    variable.format_date = format_date
+    variable.valeurs_statut = valeurs_statut
+    db.flush()
+
+
+def _format_valide(format_date: str, fonction: str) -> bool:
+    exemple = datetime(2026, 12, 31, 23, 59, 58, tzinfo=timezone.utc)
+    try:
+        lu = datetime.strptime(exemple.strftime(format_date), format_date)
+    except ValueError:
+        return False
+    if fonction == Fonction.date.value:
+        return lu.date() == exemple.date()
+    avec_annee = "%Y" in format_date or "%y" in format_date
+    return (lu.hour, lu.minute) == (23, 59) and (not avec_annee or lu.date() == exemple.date())

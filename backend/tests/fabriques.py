@@ -1,6 +1,7 @@
 """Données fictives communes aux tests."""
 
 from app.core.security import create_access_token, get_password_hash
+from app.models.donnees import Soumission, VariableEnquete
 from app.models.enquetes import Membre, Niveau, StatutEnquete, TypeSource
 from app.models.users import User
 from app.services import enquetes as regles
@@ -62,3 +63,22 @@ URL = "/api/v1/enquetes"
 
 def url(objet, suite=""):
     return f"{URL}/{objet.id}{suite}"
+
+
+def variable(db, objet, nom, fonction=None, **champs):
+    ligne = VariableEnquete(
+        enquete_id=objet.id, nom_source=nom, libelle=nom, type="texte", fonction=fonction, **champs
+    )
+    db.add(ligne)
+    db.commit()
+    return ligne
+
+
+def soumission(db, objet, id_source, membre=None, **champs):
+    ligne = Soumission(
+        enquete_id=objet.id, id_source=id_source, membre_id=membre.id if membre else None,
+        **{"reponses": {}, **champs},
+    )
+    db.add(ligne)
+    db.commit()
+    return ligne
