@@ -158,3 +158,27 @@ export type Nombres = {
   refus: number;
   statuts_vides: number;
 };
+
+export type FicheSurCarte = {
+  id: number;
+  etat: EtatFiche;
+  membre_id: number | null;
+  agent: string | null;
+};
+
+export type Point = FicheSurCarte & { latitude: number; longitude: number };
+
+export type Points = {
+  points: Point[];
+  coupe: boolean;
+  sans_position: FicheSurCarte[];
+  sans_position_coupe: boolean;
+};
+
+export type Zone = {
+  id: number;
+  nom: string;
+  latitude: number;
+  longitude: number;
+  rayon_metres: number;
+};
