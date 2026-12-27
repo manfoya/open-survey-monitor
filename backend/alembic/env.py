@@ -15,6 +15,7 @@ from app.models import dictionary
 from app.models import quotas
 from app.models import message
 from app.models import enquetes
+from app.models import donnees
 
 
 # this is the Alembic Config object, which provides
