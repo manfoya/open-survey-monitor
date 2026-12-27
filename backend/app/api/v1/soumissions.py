@@ -28,6 +28,7 @@ def _sortie(soumission: Soumission, membre: Membre) -> SoumissionOut:
     return SoumissionOut(
         **SoumissionBase.model_validate(soumission).model_dump(),
         controles=soumission.controles if detail else None,
+        version=evaluations.version(soumission),
     )
 
 
@@ -103,7 +104,7 @@ def decider(
     db: Session = Depends(get_db),
 ):
     soumission = evaluations.decider(
-        db, membre, soumission_id, donnees.decision, donnees.motif or None
+        db, membre, soumission_id, donnees.decision, donnees.version, donnees.motif or None
     )
     db.commit()
     return _detail(db, soumission, membre)
