@@ -119,6 +119,8 @@ class MembreCreate(BaseModel):
     niveau_id: int
     chef_id: Optional[int] = None
     code_agent: Optional[str] = None
+    # Responsable principal : changer un code qui a déjà des soumissions.
+    confirmer: bool = False
 
     _code = field_validator("code_agent")(_code_vide_est_absent)
 
@@ -127,6 +129,8 @@ class MembreUpdate(BaseModel):
     niveau_id: Optional[int] = None
     chef_id: Optional[int] = None
     code_agent: Optional[str] = None
+    # Responsable principal : changer un code qui a déjà des soumissions.
+    confirmer: bool = False
 
     _code = field_validator("code_agent")(_code_vide_est_absent)
 
@@ -139,6 +143,7 @@ class MembreOut(BaseModel):
     niveau_id: int
     chef_id: Optional[int]
     code_agent: Optional[str]
+    soumissions_concernees: Optional[int] = None
 
 
 class SourceIn(BaseModel):
