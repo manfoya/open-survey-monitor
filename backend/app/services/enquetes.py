@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.enquetes import (
-    NIVEAUX_MIN, TOUS_LES_DROITS, Enquete, Membre, Niveau, StatutEnquete,
+    NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
 )
 from app.models.users import User
 
@@ -122,3 +122,90 @@ def _verifier_activation(db: Session, enquete: Enquete):
     # Une réouverture fait de nouveau compter les membres pour multi_enquetes.
     for membre in sorted(membres_actifs(db, enquete.id), key=lambda m: m.user_id):
         verifier_multi(db, membre.user_id, enquete.id, niveaux[membre.niveau_id].multi_enquetes)
+
+
+def lire_niveau(db: Session, enquete_id: int, niveau_id: int) -> Niveau:
+    niveau = db.query(Niveau).filter_by(id=niveau_id, enquete_id=enquete_id).first()
+    if not niveau:
+        raise HTTPException(status_code=404, detail="Niveau introuvable")
+    return niveau
+
+
+def ajouter_niveau(
+    db: Session, enquete: Enquete, nom: str, droits: list, multi_enquetes: bool, position=None
+) -> Niveau:
+    verifier_modifiable(enquete)
+    niveaux = lister_niveaux(db, enquete.id)
+    if len(niveaux) >= NIVEAUX_MAX:
+        raise HTTPException(status_code=409, detail=f"{NIVEAUX_MAX} niveaux au maximum.")
+    position = position or len(niveaux) + 1
+    if not 2 <= position <= len(niveaux) + 1:
+        raise HTTPException(
+            status_code=400, detail=f"La position doit être entre 2 et {len(niveaux) + 1}."
+        )
+    for suivant in niveaux:
+        if suivant.position >= position:
+            suivant.position += 1
+    niveau = Niveau(
+        enquete_id=enquete.id, position=position, nom=nom,
+        droits=_ordonner(droits), multi_enquetes=multi_enquetes,
+    )
+    db.add(niveau)
+    db.flush()
+    return niveau
+
+
+def modifier_niveau(
+    db: Session, enquete: Enquete, niveau: Niveau, nom=None, droits=None, multi_enquetes=None
+):
+    verifier_modifiable(enquete)
+    if nom is not None:
+        niveau.nom = nom
+    if droits is not None:
+        droits = _ordonner(droits)
+        if niveau.position == 1 and droits != TOUS_LES_DROITS:
+            raise HTTPException(status_code=409, detail="Le niveau 1 garde tous les droits.")
+        if Droit.collecter.value not in droits and _a_des_codes(db, niveau):
+            raise HTTPException(
+                status_code=409,
+                detail="Des membres de ce niveau ont un code agent : le droit collecter reste.",
+            )
+        niveau.droits = droits
+    if multi_enquetes is not None:
+        if niveau.multi_enquetes and not multi_enquetes:
+            concernes = [m for m in membres_actifs(db, enquete.id) if m.niveau_id == niveau.id]
+            for membre in sorted(concernes, key=lambda m: m.user_id):
+                verifier_multi(db, membre.user_id, enquete.id, False)
+        niveau.multi_enquetes = multi_enquetes
+    db.flush()
+
+
+def supprimer_niveau(db: Session, enquete: Enquete, niveau: Niveau):
+    verifier_modifiable(enquete)
+    if niveau.position == 1:
+        raise HTTPException(status_code=409, detail="Le niveau 1 ne peut pas être supprimé.")
+    # Les membres retirés comptent aussi : leur ligne pointe toujours vers le niveau.
+    if db.query(Membre).filter(Membre.niveau_id == niveau.id).first():
+        raise HTTPException(status_code=409, detail="Ce niveau a des membres.")
+    niveaux = lister_niveaux(db, enquete.id)
+    if enquete.statut != StatutEnquete.preparation and len(niveaux) <= NIVEAUX_MIN:
+        raise HTTPException(
+            status_code=409, detail=f"Une enquête active garde au moins {NIVEAUX_MIN} niveaux."
+        )
+    for suivant in niveaux:
+        if suivant.position > niveau.position:
+            suivant.position -= 1
+    db.delete(niveau)
+    db.flush()
+
+
+def _ordonner(droits: list) -> list:
+    """Droits sans doublon, dans l'ordre de la liste fixe."""
+    valeurs = {Droit(droit).value for droit in droits}
+    return [droit for droit in TOUS_LES_DROITS if droit in valeurs]
+
+
+def _a_des_codes(db: Session, niveau: Niveau) -> bool:
+    return db.query(Membre).filter(
+        Membre.niveau_id == niveau.id, Membre.code_agent.isnot(None)
+    ).first() is not None

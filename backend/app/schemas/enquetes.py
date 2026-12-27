@@ -5,7 +5,7 @@ from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
-from app.models.enquetes import FUSEAU_PAR_DEFAUT, StatutEnquete, TypeSource
+from app.models.enquetes import FUSEAU_PAR_DEFAUT, Droit, StatutEnquete, TypeSource
 
 Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -74,3 +74,26 @@ class EnqueteOut(BaseModel):
 
 class EnqueteAdminOut(EnqueteOut):
     responsable: Optional[CompteOut] = None
+
+
+class NiveauCreate(BaseModel):
+    nom: Texte
+    droits: list[Droit] = []
+    multi_enquetes: bool = False
+    position: Optional[int] = None
+
+
+class NiveauUpdate(BaseModel):
+    nom: Optional[Texte] = None
+    droits: Optional[list[Droit]] = None
+    multi_enquetes: Optional[bool] = None
+
+
+class NiveauOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+    nom: str
+    droits: list[Droit]
+    multi_enquetes: bool
