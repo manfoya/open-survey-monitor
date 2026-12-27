@@ -5,9 +5,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.models.controles import AffectationZone, Controle, Regle, Resultat, ZoneEnquete
+from app.models.controles import (
+    AffectationZone, Controle, Decision, Evaluation, Regle, ZoneEnquete,
+)
 from app.models.donnees import Soumission, StatutSoumission, Validite
-from app.services.controles import distance_metres, recalculer
+from app.services.controles import distance_metres, empreinte, recalculer
 from tests.fabriques import enquete, membre, soumission
 
 FUSEAU = ZoneInfo("Africa/Porto-Novo")  # UTC+1
@@ -311,3 +313,26 @@ def test_without_active_rule_a_complete_submission_is_valid(db, base):
 
     assert db.get(Soumission, ligne.id).validite == Validite.valide
     assert db.query(Controle).count() == 0
+
+
+def test_a_submission_decided_by_hand_keeps_its_rank(db, base):
+    regle(db, base, "max_par_jour", maximum=2)
+    fiches = [fiche(db, base, f"s{n}", debut=moment(8, n)) for n in range(3)]
+    calculer(db, base)
+    db.add(Evaluation(
+        soumission_id=fiches[0].id, membre_id=base["chef"].id, decision=Decision.rejetee,
+        motif="fictif", problemes=[], reponses_empreinte=empreinte({}),
+    ))
+    db.add(Evaluation(
+        soumission_id=fiches[2].id, membre_id=base["chef"].id, decision=Decision.validee,
+        problemes=[["max_par_jour", "a_evaluer"]], reponses_empreinte=empreinte({}),
+    ))
+    db.commit()
+
+    calculer(db, base)
+
+    # La rejetée garde son rang : la troisième ne « remonte » pas.
+    assert resultats_par_id(db) == {"s0": "reussi", "s1": "reussi", "s2": "a_evaluer"}
+    assert [db.get(Soumission, f.id).validite for f in fiches] == [
+        Validite.invalide, Validite.valide, Validite.valide,
+    ]
