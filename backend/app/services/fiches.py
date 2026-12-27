@@ -13,7 +13,7 @@ def _vide(valeur) -> bool:
     return valeur is None or valeur == ""
 
 
-def _entree(variable: VariableEnquete, valeur) -> dict:
+def entree(variable: VariableEnquete, valeur) -> dict:
     exacts = {m.valeur: m.libelle for m in variable.modalites}
     comparables = {}
     for modalite in variable.modalites:
@@ -57,9 +57,9 @@ def composer(db: Session, soumission: Soumission):
         (v for v in variables if v.rang_fiche is not None and not v.absente_de_la_source),
         key=lambda v: v.rang_fiche,
     )
-    importantes = [_entree(v, reponses.get(v.nom_source)) for v in choisies]
+    importantes = [entree(v, reponses.get(v.nom_source)) for v in choisies]
     fiche = [
-        _entree(v, reponses[v.nom_source])
+        entree(v, reponses[v.nom_source])
         for v in variables if not _vide(reponses.get(v.nom_source))
     ]
     return importantes, fiche

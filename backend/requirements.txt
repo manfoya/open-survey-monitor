@@ -16,6 +16,7 @@ pandas==3.1.2
 pymysql==1.2.4
 requests==2.34.2
 cryptography==51.0.1
+XlsxWriter==3.3.7
 
 # Dépendances indirectes
 annotated-doc==0.0.7

@@ -1,4 +1,6 @@
+import io
 import time
+import zipfile
 
 from fastapi.testclient import TestClient
 
@@ -9,6 +11,7 @@ from app.models.donnees import EtatSynchro, Soumission, VariableEnquete
 from app.models.quotas_enquetes import ObjectifQuota, QuotaEnquete
 from app.services.controles import recalculer
 from app.services.enquetes import verrouiller_enquete
+from app.services.variables import choisir_importantes
 from tests.fabriques import entetes, url
 from tests.source_fictive import enquete_prete, ligne, source, synchroniser  # noqa: F401
 
@@ -122,3 +125,32 @@ def test_ten_thousand_submissions_and_twenty_quotas(db, source, record_property)
     assert [(q["realises"], q["signalements"]) for q in reponse.json()] == [(NOMBRE, [])] * 20
     record_property("secondes", secondes)
     print(f"\n{NOMBRE} soumissions, 20 quotas, secondes : {secondes}")
+
+
+def test_export_of_five_thousand_sheets(db, source, record_property):
+    # Six règles et une zone : les colonnes zone et problèmes sont remplies.
+    objet, chef, agent = enquete_prete(db)
+    for type_regle, parametres in REGLES.items():
+        db.add(Regle(enquete_id=objet.id, type=type_regle, active=True, parametres=parametres))
+    zone = ZoneEnquete(enquete_id=objet.id, nom="Zone fictive", latitude=6.37,
+                       longitude=2.42, rayon_metres=500)
+    db.add(zone)
+    db.flush()
+    db.add(AffectationZone(enquete_id=objet.id, zone_id=zone.id, membre_id=agent.id))
+    db.commit()
+    source.lignes = [ligne(f"s{i}", q1=f"réponse fictive {i}") for i in range(5000)]
+    assert synchroniser(db, objet).etat == EtatSynchro.reussie
+    importantes = [v.id for v in db.query(VariableEnquete).filter_by(enquete_id=objet.id)]
+    choisir_importantes(db, objet, importantes)
+    db.commit()
+
+    client = TestClient(app)
+    debut = time.perf_counter()
+    reponse = client.get(url(objet, "/soumissions/export.xlsx"), headers=entetes(chef.user))
+    secondes = round(time.perf_counter() - debut, 2)
+
+    assert reponse.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(reponse.content)) as archive:
+        assert archive.read("xl/worksheets/sheet1.xml").count(b"<row ") == 5001
+    record_property("secondes", secondes)
+    print(f"\nExport de 5000 fiches : {secondes} s, {len(reponse.content) // 1024} Ko")

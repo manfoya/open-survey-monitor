@@ -57,8 +57,9 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 | `gerer_zones` | Crée les zones et les affecte aux personnes placées sous soi ; le niveau 1 peut aussi s'affecter lui-même. Une zone affectée à quelqu'un d'autre n'est modifiée que par son supérieur |
 | `gerer_regles` | Modifie les règles de contrôle et les variables |
 | `envoyer_messages` | Envoie des messages dans l'enquête |
+| `exporter_fiches` | Exporte en Excel les fiches qu'il peut voir. Décoché par défaut |
 
-Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable principal ou l'admin qui coche les droits.
+Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable principal ou l'admin qui coche les droits. **Exception** : seul le responsable principal accorde ou retire `exporter_fiches`. L'admin le voit, et ses autres changements passent s'il le laisse tel quel ; créer ou modifier un niveau en le changeant lui est refusé (403).
 
 ### Responsable principal
 - Une enquête n'a qu'un seul responsable principal actif (non retiré).
@@ -305,6 +306,13 @@ Pour saisir un code ou une valeur de statut sans erreur (zéros en tête compris
 - `GET /{enquete_id}/messages` : les messages reçus et envoyés, les plus récents d'abord, paginés, avec expéditeur, cible (et son nom à l'envoi) et date. Pas de réponse ni de suppression.
 - Texte brut : titre de 200 caractères au maximum, contenu de 2 000. L'interface doit l'afficher sans l'interpréter.
 - Un membre retiré n'a plus accès à ses messages ; s'il revient, il les retrouve.
+
+### Export Excel
+`GET /{enquete_id}/soumissions/export.xlsx` (`exporter_fiches`), aussi sur une enquête terminée : une ligne par fiche visible et non supprimée, avec les filtres `membre_id`, `avec_equipe`, `du` et `au` des listes.
+- Colonnes : id, id_source, agent, code, zone, jour, début, fin, durée (en minutes), état, problèmes, décision, auteur, date, motif (la dernière décision), puis les variables importantes présentes dans la source, en libellé, sinon en valeur brute. Plusieurs réponses sont séparées par `; ` (les choix d'une même occurrence par `, `). Dates et heures dans le fuseau de l'enquête.
+- Sans `voir_details_controles`, les problèmes et les motifs sont vides.
+- Tout est écrit comme du texte : ni formule, ni lien, ni nombre (`007` reste `007`). Un texte trop long pour une cellule est coupé et se termine par `[…coupé]`. Au-delà d'un million de fiches, l'export est refusé : filtrer la période.
+- Les fiches sont lues par lots, d'une même vue de la base, et écrites au fil de l'eau (XlsxWriter) dans un dossier temporaire réservé à l'application, envoyé par morceaux puis supprimé, même en cas d'erreur ou de connexion coupée. L'envoi ne commence qu'une fois le fichier complet.
 
 ## 10. Étapes
 
