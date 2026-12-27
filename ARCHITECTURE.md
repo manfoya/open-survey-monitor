@@ -151,7 +151,7 @@ Tous les connecteurs offrent les mêmes fonctions :
 
 Chaque variable a un type parmi `texte`, `nombre`, `liste`, `choix_multiple` (la réponse est une liste de codes), `date` et `heure` : les connecteurs n'en utilisent pas d'autres. Ils signalent aussi les variables répétées dans un même questionnaire (`repetee`). Les variables `date` et `heure` peuvent avoir un format, comme celles qui ont une fonction date, début ou fin.
 
-La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une étape commune, grâce à la `fonction` donnée à chaque variable.
+La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une étape commune, grâce à la `fonction` donnée à chaque variable. Une variable répétée ne peut pas recevoir de fonction ; si elle le devient après le réglage, la conversion la traite comme absente.
 
 ### Réglage de la source
 - Seul l'admin règle la source : `config_source` (non secret) et `secret_source`, chiffré avec `SOURCE_SECRET_KEY`, différente de `SECRET_KEY` et obligatoire.

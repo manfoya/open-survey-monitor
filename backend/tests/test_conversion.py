@@ -53,7 +53,7 @@ def test_read_start_or_end(texte, format_date, jour, attendu):
 
 def variables(statuts=None, **fonctions):
     return [
-        SimpleNamespace(nom_source=nom, fonction=nom, format_date=None, valeurs_statut=statuts)
+        SimpleNamespace(nom_source=nom, fonction=nom, format_date=None, valeurs_statut=statuts, repetee=False)
         for nom in ["date", "debut", "fin", "latitude", "longitude", "agent", "statut"]
         if fonctions.get(nom, True)
     ]
