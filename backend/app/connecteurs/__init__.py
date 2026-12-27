@@ -42,6 +42,8 @@ class VariableSource:
 class SoumissionSource:
     id_source: str
     reponses: dict
+    # Vrai si la source dit que le questionnaire n'est pas terminé.
+    partielle: bool = False
 
 
 class Connecteur(ABC):

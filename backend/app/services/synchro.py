@@ -73,8 +73,8 @@ def _verifier_active(enquete: Enquete):
 
 def _lire(connecteur):
     """
-    Renvoie {id_source: réponses} et les identifiants dont des caractères nuls ont
-    été retirés. Les répétitions identiques ne comptent qu'une fois.
+    Renvoie {id_source: (réponses, partielle)} et les identifiants dont des caractères
+    nuls ont été retirés. Les répétitions identiques ne comptent qu'une fois.
     """
     lignes, empreintes, nettoyees = {}, {}, set()
     for lot in connecteur.lire_soumissions():
@@ -88,13 +88,14 @@ def _lire(connecteur):
                 empreinte = json.dumps(reponses, sort_keys=True, allow_nan=False)
             except (TypeError, ValueError):
                 raise ErreurSource(f"La soumission « {id_source} » est illisible.") from None
-            if empreintes.setdefault(id_source, empreinte) != empreinte:
+            contenu = (empreinte, bool(soumission.partielle))
+            if empreintes.setdefault(id_source, contenu) != contenu:
                 # Jamais les réponses dans le message : seulement l'identifiant.
                 raise ErreurSource(
                     f"La soumission « {id_source} » est renvoyée deux fois "
                     "avec un contenu différent."
                 )
-            lignes[id_source] = json.loads(empreinte)
+            lignes[id_source] = json.loads(empreinte), contenu[1]
             if id_source != brut.strip() or reponses != soumission.reponses:
                 nettoyees.add(id_source)
     return lignes, nettoyees
@@ -119,17 +120,21 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
     )
     compteurs = Counter()
 
-    for id_source, reponses in lignes.items():
-        conversion = convertir(reponses, variables, enquete.fuseau_horaire)
+    for id_source, (reponses, partielle) in lignes.items():
+        conversion = convertir(reponses, variables, enquete.fuseau_horaire, partielle)
         colonnes = conversion.colonnes
         soumission = existantes.get(id_source)
         if not soumission:
             soumission = Soumission(enquete_id=enquete.id, id_source=id_source)
             db.add(soumission)
             compteurs["ajoutees"] += 1
-        elif soumission.reponses != reponses or soumission.supprimee_le:
+        elif (
+            soumission.reponses != reponses or soumission.partielle != partielle
+            or soumission.supprimee_le
+        ):
             compteurs["modifiees"] += 1
         soumission.reponses = reponses
+        soumission.partielle = partielle
         soumission.supprimee_le = None
         soumission.membre_id = codes.get(colonnes["code_agent"])
         for nom, valeur in colonnes.items():
