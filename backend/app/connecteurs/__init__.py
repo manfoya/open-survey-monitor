@@ -110,3 +110,9 @@ def _textes(valeur):
             yield from _textes(element)
     elif isinstance(valeur, str) and len(valeur) >= 3:
         yield valeur
+
+
+# En fin de module : les connecteurs s'appuient sur ce qui précède.
+from app.connecteurs.cspro import ConnecteurCSPro  # noqa: E402
+
+REGISTRE["cspro"] = ConnecteurCSPro

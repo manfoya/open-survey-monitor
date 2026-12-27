@@ -49,7 +49,10 @@ def test_unexpected_error_keeps_only_its_type(base, source, caplog):
     assert SECRET["password"] not in reponse.text + caplog.text
 
 
-def test_without_connector_the_test_fails_cleanly(base):
+def test_without_connector_the_test_fails_cleanly(db, base):
+    base[0].type_source = "kobo"
+    db.commit()
+
     assert "Aucun connecteur" in appeler_test(*base).json()["message"]
 
 
