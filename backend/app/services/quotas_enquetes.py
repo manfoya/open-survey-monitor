@@ -71,7 +71,7 @@ def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
         ObjectifQuota.membre_id.in_(visibles),
     ).order_by(ObjectifQuota.membre_id).all()
     equipes = {
-        membre_id: descendants(membres, membre_id) | {membre_id}
+        membre_id: _equipe(membres, par_id[membre_id])
         for membre_id in {o.membre_id for o in objectifs}
     }
 
@@ -99,17 +99,32 @@ def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
     return resultats
 
 
+def _equipe(membres: list, membre: Membre):
+    """
+    Membres dont les soumissions comptent pour son objectif. None : toute l'enquête,
+    soumissions sans membre comprises, pour le responsable principal en place.
+    """
+    if membre.niveau.position == 1 and membre.retire_le is None:
+        return None
+    return descendants(membres, membre.id) | {membre.id}
+
+
 def _total(nombres: Counter, validite: Validite) -> int:
     return sum(n for (_, v), n in nombres.items() if v == validite)
 
 
 def _objectif(objectif, membre: Membre, equipe: set, nombres: Counter) -> dict:
-    realises = sum(nombres[(i, Validite.valide)] for i in equipe)
+    def compter(validite):
+        if equipe is None:
+            return _total(nombres, validite)
+        return sum(nombres[(i, validite)] for i in equipe)
+
+    realises = compter(Validite.valide)
     return {
         "membre_id": membre.id, "username": membre.user.username,
         "retire": membre.retire_le is not None, "cible": objectif.cible,
         "realises": realises,
-        "a_evaluer": sum(nombres[(i, Validite.a_evaluer)] for i in equipe),
+        "a_evaluer": compter(Validite.a_evaluer),
         "taux": round(realises * 100 / objectif.cible, 1) if objectif.cible else None,
     }
 

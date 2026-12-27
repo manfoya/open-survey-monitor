@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models.controles import Regle
 from app.models.donnees import VariableEnquete
-from app.models.enquetes import StatutEnquete
+from app.models.enquetes import Membre, StatutEnquete
 from app.models.quotas_enquetes import ObjectifQuota
 from app.services.controles import recalculer
 from tests import fabriques
@@ -127,7 +127,7 @@ def test_a_member_cumulates_the_people_below_including_removed_ones(db, base):
     fiches(db, base, "agent", 1, "a_evaluer")
 
     assert objectifs(base) == {
-        "principale": (15, 1), "chef": (7, 1), "voisin": (8, 0), "agent": (2, 1),
+        "principale": (31, 1), "chef": (7, 1), "voisin": (8, 0), "agent": (2, 1),
         "autre": (8, 0),
     }
     assert lire(base)[0]["realises"] == 31
@@ -352,3 +352,23 @@ def test_targets_of_a_finished_survey_are_kept(db, base):
     db.commit()
 
     assert supprimer(base, quota, "principale", "agent").status_code == 409
+
+
+def test_the_first_level_target_counts_the_whole_survey(db, base):
+    """Le responsable remplacé et ses anciens subordonnés comptent aussi."""
+    quota = creer(base).json()["id"]
+    fiches(db, base, "principale", 1)
+    fiches(db, base, "ancien", 2)
+    fiches(db, base, None, 4)
+    nouvelle = fabriques.compte(db, "nouvelle.principale")
+    reponse = client.put(
+        f"{fabriques.ADMIN_URL}/{base['enquete'].id}/responsable",
+        headers=entetes(admin(db)), json={"username": nouvelle.username},
+    )
+    assert reponse.status_code == 200, reponse.text
+    base["nouvelle"] = db.query(Membre).filter_by(user_id=nouvelle.id).one()
+
+    assert fixer(base, quota, "nouvelle", "nouvelle").status_code == 200
+
+    objectif, = lire(base, "nouvelle")[0]["objectifs"]
+    assert objectif["realises"] == 7
