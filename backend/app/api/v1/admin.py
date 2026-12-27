@@ -13,6 +13,7 @@ from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
+    NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
 
@@ -105,3 +106,36 @@ def modifier_enquete(enquete_id: int, donnees: EnqueteUpdate, db: Session = Depe
         regles.changer_statut(db, enquete, donnees.statut)
     db.commit()
     return _detail(db, enquete)
+
+
+@router.get("/enquetes/{enquete_id}/niveaux", response_model=List[NiveauOut])
+def lister_niveaux(enquete_id: int, db: Session = Depends(get_db)):
+    lire_enquete(enquete_id, db)
+    return regles.lister_niveaux(db, enquete_id)
+
+
+@router.post("/enquetes/{enquete_id}/niveaux", response_model=NiveauOut, status_code=201)
+def ajouter_niveau(enquete_id: int, donnees: NiveauCreate, db: Session = Depends(get_db)):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    niveau = regles.ajouter_niveau(db, enquete, **donnees.model_dump())
+    db.commit()
+    return niveau
+
+
+@router.patch("/enquetes/{enquete_id}/niveaux/{niveau_id}", response_model=NiveauOut)
+def modifier_niveau(
+    enquete_id: int, niveau_id: int, donnees: NiveauUpdate, db: Session = Depends(get_db)
+):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    niveau = regles.lire_niveau(db, enquete_id, niveau_id)
+    regles.modifier_niveau(db, enquete, niveau, **donnees.model_dump())
+    db.commit()
+    return niveau
+
+
+@router.delete("/enquetes/{enquete_id}/niveaux/{niveau_id}", status_code=204)
+def supprimer_niveau(enquete_id: int, niveau_id: int, db: Session = Depends(get_db)):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    niveau = regles.lire_niveau(db, enquete_id, niveau_id)
+    regles.supprimer_niveau(db, enquete, niveau)
+    db.commit()
