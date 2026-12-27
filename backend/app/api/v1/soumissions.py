@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_enquetes import ID_MAX, exiger_droit, get_membre
 from app.core.database import get_db
+from app.models.controles import TypeRegle
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
 from app.schemas.soumissions import (
-    DecisionIn, DecisionOut, Nombres, PageSoumissions, SoumissionBase, SoumissionDetail,
-    SoumissionOut,
+    ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, SoumissionBase,
+    SoumissionDetail, SoumissionOut,
 )
 from app.services import evaluations
 
@@ -22,27 +23,49 @@ PAGE = Query(1, ge=1, le=1_000_000)
 TAILLE = Query(50, ge=1, le=200)
 
 
-def _sortie(soumission: Soumission, membre: Membre) -> SoumissionOut:
-    """La raison d'une validité n'est montrée qu'avec voir_details_controles."""
+def _sorties(db: Session, soumissions: list, membre: Membre) -> list:
+    """
+    La raison d'une validité n'est montrée qu'avec voir_details_controles. La première
+    d'un doublon n'est désignée qu'à une personne qui a accès à cette soumission.
+    """
     detail = evaluations.a_le_droit(membre, Droit.voir_details_controles)
-    return SoumissionOut(
-        **SoumissionBase.model_validate(soumission).model_dump(),
-        controles=soumission.controles if detail else None,
-        version=evaluations.version(soumission),
-    )
+    premieres = {
+        c.valeur["soumission_id"]
+        for s in soumissions for c in s.controles
+        if detail and c.type_regle == TypeRegle.doublon.value and c.valeur
+    }
+    accessibles = evaluations.accessibles(db, membre, premieres)
+
+    def controle(c):
+        sortie = ControleOut.model_validate(c)
+        if (
+            c.type_regle == TypeRegle.doublon.value and c.valeur
+            and c.valeur["soumission_id"] not in accessibles
+        ):
+            sortie.valeur = None
+        return sortie
+
+    return [
+        SoumissionOut(
+            **SoumissionBase.model_validate(s).model_dump(),
+            controles=[controle(c) for c in s.controles] if detail else None,
+            version=evaluations.version(s),
+        )
+        for s in soumissions
+    ]
 
 
-def _page(membre: Membre, page: int, taille: int, resultat) -> PageSoumissions:
+def _page(db: Session, membre: Membre, page: int, taille: int, resultat) -> PageSoumissions:
     total, elements = resultat
     return PageSoumissions(
-        total=total, page=page, taille=taille, elements=[_sortie(s, membre) for s in elements]
+        total=total, page=page, taille=taille, elements=_sorties(db, elements, membre)
     )
 
 
 def _detail(db: Session, soumission: Soumission, membre: Membre) -> SoumissionDetail:
     detail = evaluations.a_le_droit(membre, Droit.voir_details_controles)
     return SoumissionDetail(
-        **_sortie(soumission, membre).model_dump(),
+        **_sorties(db, [soumission], membre)[0].model_dump(),
         decisions=[
             DecisionOut(
                 id=d.id, membre_id=d.membre_id, username=d.membre.user.username,
@@ -66,7 +89,7 @@ def lister_soumissions(
     db: Session = Depends(get_db),
 ):
     resultat = evaluations.lister(db, membre, page, taille, statut, validite, inclure_supprimees)
-    return _page(membre, page, taille, resultat)
+    return _page(db, membre, page, taille, resultat)
 
 
 @router.get("/{enquete_id}/soumissions/a-evaluer", response_model=PageSoumissions)
@@ -76,7 +99,7 @@ def lister_a_evaluer(
     membre: Membre = Depends(exiger_droit(Droit.evaluer_soumissions)),
     db: Session = Depends(get_db),
 ):
-    return _page(membre, page, taille, evaluations.a_evaluer(db, membre, page, taille))
+    return _page(db, membre, page, taille, evaluations.a_evaluer(db, membre, page, taille))
 
 
 @router.get("/{enquete_id}/soumissions/nombres", response_model=Nombres)

@@ -100,6 +100,14 @@ def nombres(db: Session, moi: Membre) -> dict:
     return totaux
 
 
+def accessibles(db: Session, moi: Membre, ids: set) -> set:
+    """Parmi ces soumissions, celles que je peux voir."""
+    if not ids:
+        return set()
+    requete = _visibles(db, moi).filter(Soumission.id.in_(ids))
+    return {ligne.id for ligne in requete.with_entities(Soumission.id)}
+
+
 def lire(db: Session, moi: Membre, soumission_id: int) -> Soumission:
     soumission = _visibles(db, moi).filter(Soumission.id == soumission_id).first()
     if not soumission:
