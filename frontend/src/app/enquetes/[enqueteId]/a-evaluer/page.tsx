@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Attente } from "@/composants/attente";
 import { DetailFiche } from "@/composants/fiche/detail";
 import { classesBouton, Interdit } from "@/composants/ui";
 import { api } from "@/lib/api";
@@ -95,6 +96,7 @@ export default async function AEvaluer({
                       {f.agent ?? "Sans agent"}, {jour ? jourCourt(jour) : "jour inconnu"}
                     </span>
                   </span>
+                  <Attente />
                 </Link>
               </li>
             );

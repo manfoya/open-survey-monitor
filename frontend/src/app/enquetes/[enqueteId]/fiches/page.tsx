@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Attente } from "@/composants/attente";
 import { FiltresFiches } from "@/composants/filtres-fiches";
 import { Alerte, classesBouton, TitreDePage } from "@/composants/ui";
 import { api, ErreurApi } from "@/lib/api";
@@ -121,6 +122,7 @@ export default async function Fiches({
               }`}
             >
               {o.nom} ({o.nombre})
+              <Attente />
             </Link>
           ))}
         </nav>
@@ -171,6 +173,7 @@ export default async function Fiches({
                     <strong className={`justify-self-start px-1.5 ${COULEURS[etat] ?? ""}`}>
                       {NOMS_ETATS[etat]}
                     </strong>
+                    <Attente />
                   </Link>
                 </li>
               );
@@ -192,6 +195,7 @@ export default async function Fiches({
                 className={classesBouton("contour")}
               >
                 Précédentes
+                <Attente />
               </Link>
             ) : null}
             {page * TAILLE < liste.total ? (
@@ -200,6 +204,7 @@ export default async function Fiches({
                 className={classesBouton("contour")}
               >
                 Suivantes
+                <Attente />
               </Link>
             ) : null}
           </nav>

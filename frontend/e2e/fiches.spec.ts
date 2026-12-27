@@ -163,3 +163,19 @@ test("sans le droit d'exporter : ni bouton ni fichier", async ({ page, request }
   await expect(page).toHaveURL(new RegExp(`/enquetes/${enqueteId}/fiches\\?export=refus$`));
   await expect(page.getByRole("alert").filter({ hasText: "droits" })).toBeVisible();
 });
+
+test("pendant un changement de filtre, la page dit qu'elle charge", async ({ page, request }) => {
+  const { enqueteId } = await fichesDe(request, "t.directrice");
+  await seConnecter(page, "t.directrice");
+  await page.goto(`/enquetes/${enqueteId}/fiches`);
+  await expect(page.getByRole("list", { name: "Liste des fiches" })).toBeVisible();
+  // Une réponse lente.
+  await page.route(/etat=refus/, async (route) => {
+    await new Promise((fin) => setTimeout(fin, 1500));
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Refus (1)" }).click();
+  await expect(page.getByText("Chargement…")).toBeVisible();
+  await expect(page).toHaveURL(/etat=refus/);
+  await expect(page.getByText("Chargement…")).toHaveCount(0);
+});

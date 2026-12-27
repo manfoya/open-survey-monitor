@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Attente } from "@/composants/attente";
 import { classesBouton, TitreDePage } from "@/composants/ui";
 import { api } from "@/lib/api";
 import { contexte } from "@/lib/contexte";
@@ -196,6 +197,7 @@ export default async function Suivi({
                   <span className="hidden tab:inline">à évaluer</span>
                 </strong>
               ) : null}
+              <Attente />
             </Link>
           </td>
         );
@@ -216,6 +218,7 @@ export default async function Suivi({
             className={classesBouton("contour")}
           >
             Semaine précédente
+            <Attente />
           </Link>
           {lundi < courante ? (
             <Link
@@ -223,6 +226,7 @@ export default async function Suivi({
               className={classesBouton("contour")}
             >
               Semaine suivante
+              <Attente />
             </Link>
           ) : null}
         </nav>
