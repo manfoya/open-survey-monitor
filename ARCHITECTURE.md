@@ -105,7 +105,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `enquetes` | nom, statut (preparation, active, terminee), fuseau_horaire, type_source, config_source (JSONB), secret_source (chiffré), synchro_intervalle_minutes |
 | `niveaux` | enquete_id, position, nom, droits, multi_enquetes |
 | `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent, retire_le |
-| `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source, repetee |
+| `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source, repetee, rang_fiche |
 | `modalites` | variable_id, valeur, libelle, ordre |
 | `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), partielle, supprimee_le, validite (valide, invalide, a_evaluer ou vide), reponses_changees_depuis_rejet |
 | `regles` | enquete_id, type, active, parametres |
@@ -269,6 +269,11 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Après connexion, un compte admin arrive sur le portail admin, les autres sur leur enquête.
 - L'interface des enquêtes a un sélecteur d'enquête, visible seulement si la personne en suit plusieurs.
 - Une page n'affiche jamais les données de deux enquêtes à la fois.
+
+### Fiche d'une soumission
+- Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
+- Une variable absente de la source reste dans la liste, sans être affichée. Une enquête terminée ne permet plus de changer la liste.
+- Ce choix ne change ni les contrôles, ni la validité, ni la version d'une fiche.
 
 ## 10. Étapes
 

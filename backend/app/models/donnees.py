@@ -80,6 +80,8 @@ class VariableEnquete(Base):
     absente_de_la_source = Column(Boolean, nullable=False, default=False, server_default="false")
     # Plusieurs réponses par questionnaire (ex. une ligne par membre du ménage).
     repetee = Column(Boolean, nullable=False, default=False, server_default="false")
+    # Rang parmi les variables affichées en premier sur une fiche. Vide : pas choisie.
+    rang_fiche = Column(Integer, nullable=True)
 
     modalites = relationship(
         "ModaliteEnquete", order_by="ModaliteEnquete.ordre", cascade="all, delete-orphan"
