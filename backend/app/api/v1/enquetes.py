@@ -12,7 +12,7 @@ from app.models.enquetes import Droit, Enquete, Membre
 from app.models.donnees import StatutSoumission, VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, PageSoumissions, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, PageSoumissions, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
@@ -202,10 +202,13 @@ def regler_variable(
 
 @router.post("/{enquete_id}/synchros", response_model=SynchroOut, status_code=201)
 def lancer_synchro(
-    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+    donnees: Optional[DemandeSynchro] = None,
+    membre: Membre = Depends(responsable_des_regles),
+    db: Session = Depends(get_db),
 ):
     """Crée une demande, traitée par le processus de synchro."""
-    synchro = demander(db, membre.enquete, membre.user_id)
+    acceptees = donnees.suppressions_acceptees if donnees else None
+    synchro = demander(db, membre.enquete, membre.user_id, acceptees)
     db.commit()
     return synchro
 

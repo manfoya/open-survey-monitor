@@ -224,6 +224,13 @@ class SynchroOut(BaseModel):
     dates_illisibles: int
     gps_illisibles: int
     erreur: Optional[str]
+    suppressions_acceptees: Optional[int]
+    suppressions_refusees: Optional[int]
+
+
+class DemandeSynchro(BaseModel):
+    # Accepte au plus ce nombre de suppressions, pour cette synchro seulement.
+    suppressions_acceptees: Optional[int] = Field(None, ge=1)
 
 
 class Planification(BaseModel):
