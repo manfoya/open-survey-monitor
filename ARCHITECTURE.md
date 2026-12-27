@@ -72,7 +72,7 @@ Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable pri
 - Ce droit ne peut pas être retiré tant que des membres de ce niveau, même retirés, ont un code.
 
 ### Statut d'une enquête
-- Seul l'admin change le statut : `preparation` vers `active`, `active` vers `terminee`, et `terminee` vers `active` (réouverture). Il n'y a pas de retour à `preparation`.
+- Seul l'admin change le statut : `preparation` vers `active` ou `terminee` (enquête abandonnée), `active` vers `terminee`, et `terminee` vers `active` (réouverture). Il n'y a pas de retour à `preparation`.
 - Pour activer ou rouvrir une enquête, il faut au moins 2 niveaux et un responsable principal actif.
 - Une enquête terminée est en lecture seule.
 

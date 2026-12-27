@@ -64,7 +64,6 @@ def test_activation_and_reopening_need_two_levels_and_a_principal(
 
 
 @pytest.mark.parametrize("depart, arrivee", [
-    (StatutEnquete.preparation, "terminee"),
     (StatutEnquete.active, "preparation"),
     (StatutEnquete.terminee, "preparation"),
 ])
@@ -92,3 +91,24 @@ def test_reopening_checks_multi_surveys(db, moi, multi, code):
         membre(db, objet, "principale.fictive", 1)
 
     assert changer(moi, terminee, "active").status_code == code
+
+
+def test_abandoned_survey_can_be_closed_and_stops_counting(db, moi):
+    abandonnee = enquete(db)
+    autre = enquete(db)
+    membre(db, abandonnee, "principale.fictive", 1)
+    compte_libre = {"username": "principale.fictive"}
+    url_responsable = f"{ADMIN_URL}/{autre.id}/responsable"
+    refus = client.put(url_responsable, headers=entetes(moi), json=compte_libre)
+
+    assert changer(moi, abandonnee, "terminee").status_code == 200
+
+    accepte = client.put(url_responsable, headers=entetes(moi), json=compte_libre)
+    assert (refus.status_code, accepte.status_code) == (409, 200)
+
+
+def test_reopening_an_abandoned_survey_keeps_the_checks(db, moi):
+    objet = enquete(db, niveaux=1)
+    changer(moi, objet, "terminee")
+
+    assert changer(moi, objet, "active").status_code == 409
