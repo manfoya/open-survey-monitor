@@ -1,0 +1,60 @@
+# Portail de démonstration : données fictives, entrée sans mot de passe, lecture seule.
+# Projet, volume, port et secrets lui sont propres : il ne touche à aucune autre
+# installation. Pas de worker : aucune synchro. Voir DEPLOYMENT.md.
+#   docker compose --env-file .env.demo -f docker-compose.demo.yml up -d --build
+name: osm-portail-demo
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: osm_portail_demo
+      POSTGRES_USER: osm_demo
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?DEMO_POSTGRES_PASSWORD doit être défini dans .env.demo}
+    volumes:
+      - donnees_portail_demo:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U osm_demo -d osm_portail_demo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Aucun port publié : seule l'interface lui parle.
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    # À la place de l'entrée habituelle, qui crée un premier admin. Les données sont
+    # refaites à chaque démarrage.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head
+        && python -m app.demo --recommencer
+        && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DEMO: "1"
+      DATABASE_URL: postgresql://osm_demo:${DEMO_POSTGRES_PASSWORD:?DEMO_POSTGRES_PASSWORD doit être défini dans .env.demo}@db:5432/osm_portail_demo
+      SECRET_KEY: ${DEMO_SECRET_KEY:?DEMO_SECRET_KEY doit être définie dans .env.demo}
+      SOURCE_SECRET_KEY: ${DEMO_SOURCE_SECRET_KEY:?DEMO_SOURCE_SECRET_KEY doit être définie dans .env.demo}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      API_URL: http://backend:8000/api/v1
+    ports:
+      - "${DEMO_FRONTEND_PORT:-127.0.0.1:3100}:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  donnees_portail_demo:

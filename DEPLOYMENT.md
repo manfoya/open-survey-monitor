@@ -114,6 +114,54 @@ sudo certbot --nginx -d suivi.exemple.org                  # votre nom de domain
 Certbot ajoute le certificat, la redirection vers HTTPS et le renouvellement. L'API n'est
 pas exposée : le navigateur ne lui parle jamais.
 
+## Portail de démonstration
+
+Une installation à part, où un visiteur choisit un rôle (directrice, superviseur,
+contrôleuse ou agent) sans compte ni mot de passe. Les données sont fictives et rien ne
+peut être modifié. Le mode s'active avec `DEMO=1` : l'API refuse alors de démarrer si le
+nom de sa base ne finit pas par `_demo`. **Ne mettez jamais `DEMO=1` sur une installation
+réelle.**
+
+À la racine du dépôt, un fichier `.env.demo`, jamais dans Git, avec des valeurs différentes
+de celles de l'installation réelle :
+
+```sh
+DEMO_POSTGRES_PASSWORD=   # openssl rand -hex 32
+DEMO_SECRET_KEY=          # openssl rand -hex 32
+DEMO_SOURCE_SECRET_KEY=   # openssl rand -hex 32, différente de DEMO_SECRET_KEY
+```
+
+Puis :
+
+```sh
+docker compose --env-file .env.demo -f docker-compose.demo.yml up -d --build
+docker compose --env-file .env.demo -f docker-compose.demo.yml ps   # db, backend, frontend
+```
+
+L'interface écoute sur `127.0.0.1:3100` (`DEMO_FRONTEND_PORT` pour changer). Donnez-lui son
+propre nom de domaine, avec un second bloc nginx copié de `nginx.conf.example` où
+`proxy_pass` vise `http://127.0.0.1:3100`, puis un certificat (section précédente).
+
+### Remise à zéro chaque nuit
+
+Les fiches vont jusqu'au jour même : sans remise à zéro, elles vieillissent. Dans la
+crontab d'un utilisateur qui peut lancer Docker (`crontab -e`), avec le vrai chemin :
+
+```cron
+MAILTO=vous@exemple.org
+0 3 * * * cd /chemin/open-survey-monitor && docker compose --env-file .env.demo -f docker-compose.demo.yml exec -T backend python -m app.demo --recommencer > /dev/null
+```
+
+- Choisissez une heure où il est déjà le jour voulu à Porto-Novo (UTC+1), avant 8 h.
+- La commande dure quelques secondes, pendant lesquelles le portail est incomplet. Les
+  visites en cours sont fermées, et la page de connexion l'explique.
+- En cas d'échec, elle finit avec un code d'erreur et un message, que cron envoie à
+  `MAILTO` si la machine sait envoyer des courriels. La relancer suffit à réparer la base.
+- Elle refuse toute base dont le nom ne finit pas par `_demo`, et tout environnement sans
+  `DEMO=1`.
+
+Redémarrer le backend refait aussi les données.
+
 ## Relier une source CSPro
 
 Au portail admin, « Régler la source » demande l'adresse de CSWeb (en `https://`), le nom
