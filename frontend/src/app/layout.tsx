@@ -1,43 +1,29 @@
 import type { Metadata } from "next";
-import "./globals.css";
-import { cn } from "@/lib/utils";
-import { inter } from "@/lib/fonts";
-import { Toaster } from "sonner";
-import { ThemeProvider } from "@/components/theme-provider";
+import { Atkinson_Hyperlegible, Zilla_Slab } from "next/font/google";
 
-if (process.env.NODE_ENV === "production") {
-  console.log = () => {};
-  console.debug = () => {};
-  console.info = () => {};
-  // We keep console.warn and console.error for production issues
-}
+import "./globals.css";
+
+// Polices téléchargées à la construction puis servies par l'application.
+const texte = Atkinson_Hyperlegible({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--police-texte",
+});
+const titre = Zilla_Slab({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  variable: "--police-titre",
+});
 
 export const metadata: Metadata = {
-  title: {
-    default: "Open Survey Monitor",
-    template: "%s | Open Survey Monitor",
-  },
-  description: "Surveillance de sondages en temps réel",
+  title: "Open Survey Monitor",
+  description: "Suivi d'enquêtes de terrain",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" suppressHydrationWarning>
-      <body
-        className={cn(
-          "min-h-screen bg-background font-sans antialiased",
-          inter.className,
-        )}
-      >
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <Toaster />
-          {children}
-        </ThemeProvider>
-      </body>
+    <html lang="fr" className={`${texte.variable} ${titre.variable}`}>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }

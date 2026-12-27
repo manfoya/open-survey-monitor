@@ -66,12 +66,7 @@ services:
       dockerfile: Dockerfile
     container_name: survey_frontend_prod
     environment:
-      # This needs to point to the PUBLIC URL of the backend if accessed from client (browser)
-      # OR the internal container URL if accessed during SSR (server-side rendering)
-      # For a simple setup, we might proxy requests or use public URL.
-      # Usually Next.js needs public env vars for defining API base URL.
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
-      # Internal URL for SSR (must match backend container name)
+      # Seul le serveur Next appelle l'API (nom du service backend).
       API_URL: http://backend:8000/api/v1
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
