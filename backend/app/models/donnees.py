@@ -140,6 +140,28 @@ class Soumission(Base):
     evaluations = relationship("Evaluation", order_by="Evaluation.id", viewonly=True)
 
 
+class ExportFiches(Base):
+    """Trace d'un export : qui, quand, avec quels filtres et combien, jamais le contenu."""
+
+    __tablename__ = "exports"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["membre_id", "enquete_id"], ["membres.id", "membres.enquete_id"],
+            name="fk_exports_membre_enquete",
+        ),
+        Index("ix_exports_enquete", "enquete_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
+    membre_id = Column(Integer, nullable=False)
+    fait_le = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    filtres = Column(JSONB, nullable=False)
+    fiches = Column(Integer, nullable=False)
+
+    membre = relationship("Membre", viewonly=True)
+
+
 class Synchro(Base):
     __tablename__ = "synchros"
     __table_args__ = (

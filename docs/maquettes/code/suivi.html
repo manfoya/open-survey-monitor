@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Suivi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div ref="{{ racine }}" style="position: relative; min-height: {{ hauteur }}; box-sizing: border-box; display: flex; flex-direction: column; background-color: #ffffff; color: {{ t.i }}; font-family: 'Atkinson Hyperlegible', Verdana, sans-serif; font-size: 16px; line-height: 1.4">
+
+<header style="background-color: {{ t.b }}; color: #ffffff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 10px {{ marge }}">
+<sc-if value="{{ tiroir }}" hint-placeholder-val="{{ false }}"><button onClick="{{ ouvrirMenu }}" aria-label="Ouvrir le menu" aria-expanded="{{ menuOuvert }}" style="width: 44px; height: 44px; margin: 0 -14px 0 -8px; border: 0; background: none; padding: 0; display: grid; place-content: center; gap: 5px; cursor: pointer"><span style="width: 24px; height: 3px; background-color: #ffffff"></span><span style="width: 24px; height: 3px; background-color: #ffffff"></span><span style="width: 24px; height: 3px; background-color: #ffffff"></span></button></sc-if>
+<button style="min-height: 44px; border: 0; background: none; color: #ffffff; font: 700 20px 'Zilla Slab', Georgia, serif; padding: 0; text-align: left">Ménages 2026 ▾</button>
+<sc-if value="{{ large }}" hint-placeholder-val="{{ true }}">
+<nav style="display: flex; gap: 4px; flex: 1">
+<sc-for list="{{ menu }}" as="m" hint-placeholder-count="5">
+<a href="{{ m.vers }}" aria-current="{{ m.courant }}" style="min-height: 44px; display: flex; align-items: center; padding: 0 14px; color: {{ m.encre }}; background-color: {{ m.fond }}; text-decoration: none; font-weight: 700">{{ m.nom }}</a>
+</sc-for>
+</nav>
+</sc-if>
+<sc-if value="{{ nomVisible }}" hint-placeholder-val="{{ true }}"><span style="margin-left: auto; font-size: 15px">Judith, chef d'équipe</span></sc-if>
+</header>
+
+<sc-if value="{{ onglets }}" hint-placeholder-val="{{ false }}">
+<nav style="display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 2px solid {{ t.i }}; padding: 0 8px">
+<sc-for list="{{ menu }}" as="m" hint-placeholder-count="5">
+<a href="{{ m.vers }}" aria-current="{{ m.courant }}" style="flex: none; min-height: 46px; display: flex; align-items: center; padding: 0 12px; color: {{ t.i }}; font-weight: {{ m.poids }}; box-shadow: inset 0 -5px 0 {{ m.trait }}; text-decoration: none">{{ m.nom }}</a>
+</sc-for>
+</nav>
+</sc-if>
+
+<main style="flex: 1; display: grid; grid-template-columns: {{ colonnes }}; grid-template-rows: {{ rangs }}">
+<section style="min-width: 0; padding: 22px {{ marge }} 26px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px"><h1 style="margin: 0; font: 700 34px/1.05 'Zilla Slab', Georgia, serif">Suivi</h1><span style="font-size: 17px">Semaine du 21 au 26 décembre</span></div>
+<p style="margin: 8px 0 20px">Dernière synchro à 11:40. <strong>3 fiches illisibles</strong> : <a href="#" style="color: {{ t.i }}">voir lesquelles</a></p>
+<table style="width: 100%; border-collapse: collapse; table-layout: fixed; border: 2px solid {{ t.i }}">
+<thead><tr style="border-bottom: 2px solid {{ t.i }}; background-color: {{ t.l }}"><th scope="col" style="width: {{ nomL }}; text-align: left; padding: 10px 6px 10px {{ bord }}">Agent</th><sc-for list="{{ jours }}" as="j" hint-placeholder-count="6"><th scope="col" style="padding: 10px 0; text-align: center; border-left: 1px solid {{ t.f }}">{{ j.v }}</th></sc-for></tr></thead>
+<tbody>
+<sc-for list="{{ lignes }}" as="g" hint-placeholder-count="5"><tr style="border-bottom: 1px solid {{ t.f }}"><th scope="row" style="text-align: left; padding: 0 4px 0 {{ bord }}; font-size: {{ nomT }}">{{ g.nom }}</th>
+<sc-for list="{{ g.cases }}" as="c" hint-placeholder-count="6"><td style="padding: 0; height: {{ rang }}; border-left: 1px solid {{ t.f }}"><button onClick="{{ c.ouvrir }}" aria-label="{{ c.dit }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: {{ rang }}; box-sizing: border-box; border: 0; box-shadow: inset 0 0 0 {{ c.trait }} {{ t.i }}; background-color: {{ c.fond }}; color: {{ t.i }}; font: 500 22px/1.1 'Zilla Slab', Georgia, serif; padding: 0; cursor: pointer">{{ c.v }}<sc-if value="{{ c.vif }}" hint-placeholder-val="{{ false }}"><span style="font: 700 14px/1.2 'Atkinson Hyperlegible', sans-serif">{{ c.sous }}</span></sc-if></button></td></sc-for></tr></sc-for>
+<tr style="border-top: 2px solid {{ t.i }}"><th scope="row" style="text-align: left; padding: 12px 4px 12px {{ bord }}">Total</th><sc-for list="{{ totaux }}" as="x" hint-placeholder-count="6"><td style="text-align: center; font: 700 21px 'Zilla Slab', Georgia, serif; border-left: 1px solid {{ t.f }}">{{ x.v }}</td></sc-for></tr>
+</tbody></table>
+<p style="margin: 14px 0 0"><span style="background-color: #ffe08a; padding: 2px 8px; font-weight: 700">En jaune</span> les jours où il reste des fiches à évaluer.</p>
+</section>
+<aside style="min-width: 0; border-left: {{ filetG }}; border-top: {{ filetH }}; padding: 24px {{ marge }} 28px; background-image: repeating-linear-gradient(#ffffff 0 33px, {{ t.l }} 33px 34px)">
+<h2 style="margin: 0; font: 700 25px/34px 'Zilla Slab', Georgia, serif">{{ choix.nom }}, {{ choix.jour }}</h2>
+<p style="margin: 0; line-height: 34px">{{ choix.phrase }}</p>
+<div style="margin-top: 20px; display: flex; flex-direction: column; gap: 12px"><sc-for list="{{ choix.fiches }}" as="x" hint-placeholder-count="2"><a href="{{ versFiches }}" style="display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; align-items: center; border: 2px solid {{ t.i }}; background-color: #ffffff; padding: 12px 14px; color: {{ t.i }}; text-decoration: none"><span style="font: 700 24px 'Zilla Slab', Georgia, serif">{{ x.n }}</span><span><strong style="display: block">{{ x.pb }}</strong><span style="font-size: 15px">{{ x.deb }}, {{ x.zone }}</span></span></a></sc-for></div>
+</aside>
+</main>
+<sc-if value="{{ menuOuvert }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ fermerMenu }}" style="position: absolute; inset: 0; z-index: 20; background-color: rgba(18, 50, 58, 0.55)"></div>
+<div style="position: absolute; left: 0; top: 0; bottom: 0; z-index: 21; width: 290px; box-sizing: border-box; background-color: #ffffff; border-right: 2px solid {{ t.i }}; display: flex; flex-direction: column">
+<div style="background-color: {{ t.b }}; color: #ffffff; padding: 10px 8px 14px 16px; display: flex; justify-content: space-between; align-items: flex-start"><div><strong style="display: block; font: 700 22px/44px 'Zilla Slab', Georgia, serif">Ménages 2026</strong>Judith, chef d'équipe</div><button onClick="{{ fermerMenu }}" aria-label="Fermer le menu" style="width: 44px; height: 44px; border: 0; background: none; color: #ffffff; font: 400 30px/1 Arial, sans-serif; cursor: pointer">×</button></div>
+<nav><sc-for list="{{ menu }}" as="m" hint-placeholder-count="7"><a href="{{ m.vers }}" aria-current="{{ m.courant }}" style="display: flex; justify-content: space-between; align-items: center; min-height: 54px; padding: 0 16px; border-bottom: 1px solid {{ t.f }}; box-shadow: inset 6px 0 0 {{ m.trait }}; color: {{ t.i }}; font-size: 18px; font-weight: {{ m.poids }}; text-decoration: none">{{ m.nom }}<sc-if value="{{ m.nb }}" hint-placeholder-val="{{ false }}"><span style="background-color: #ffe08a; padding: 1px 10px; font-weight: 700">{{ m.nb }}</span></sc-if></a></sc-for></nav>
+<div style="padding: 18px 16px; display: flex; flex-direction: column; gap: 4px"><a href="#" style="min-height: 44px; display: flex; align-items: center; color: {{ t.i }}">Changer d'enquête</a><a href="#" style="min-height: 44px; display: flex; align-items: center; color: {{ t.i }}">Se déconnecter</a></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":null},"menu":{"editor":null},"couleur":{"editor":"enum","options":["petrole","nuit","terre","prune"],"default":"petrole"},"hauteur":{"editor":null},"fiche":{"editor":null},"$preview":{"width":1360,"height":860}}'>
+const TEINTES = {
+  petrole: { b: '#0b5a66', i: '#12323a', s: '#45636b', l: '#d8ebec', f: '#9cc6ca', c: '#eaf5f5', p: '#5f96a0' },
+  nuit: { b: '#1b2a4e', i: '#1b2a4e', s: '#4a5a80', l: '#dbe8f6', f: '#a9c4e4', c: '#edf4fb', p: '#6f8bb5' },
+  terre: { b: '#c43d0a', i: '#1b2a4e', s: '#4a5a80', l: '#dbe8f6', f: '#a9c4e4', c: '#edf4fb', p: '#6f8bb5' },
+  prune: { b: '#6d2150', i: '#32182a', s: '#6b4d62', l: '#f3e1ec', f: '#d9b3ca', c: '#faf1f6', p: '#a87494' },
+};
+const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+const LONGS = ['lundi 21', 'mardi 22', 'mercredi 23', 'jeudi 24', 'vendredi 25', 'samedi 26'];
+const AGENTS = [['Awa S.', [22, 18, 17, 19, 16, 0]], ['Koffi A.', [16, 19, 18, 15, 17, 9]], ['Mariam K.', [12, 14, 16, 15, 13, 7]], ['Rachid B.', [14, 15, 13, 16, 15, 8]], ['Sena D.', [11, 13, 12, 14, 12, 6]]];
+const FICHES = [
+  { n: '0147', ag: 'Koffi A.', code: '12', jour: 'lundi 21', deb: '09:14', fin: '09:52', duree: '38 min', pb: 'GPS absent', det: "La tablette n'a envoyé aucune position.", zone: 'Allada centre', total: 16, reste: 1 },
+  { n: '0162', ag: 'Awa S.', code: '07', jour: 'lundi 21', deb: '17:31', fin: '18:02', duree: '31 min', pb: '21e fiche du jour', det: 'Le maximum est de 20 par jour et par agent.', zone: 'Allada nord', total: 22, reste: 2, x: 176, y: 126 },
+  { n: '0163', ag: 'Awa S.', code: '07', jour: 'lundi 21', deb: '18:06', fin: '18:35', duree: '29 min', pb: '22e fiche du jour', det: 'Le maximum est de 20 par jour et par agent.', zone: 'Allada nord', total: 22, reste: 2, x: 132, y: 98 },
+  { n: '0188', ag: 'Koffi A.', code: '12', jour: 'mardi 22', deb: '10:40', fin: '11:15', duree: '35 min', pb: 'Doublon', det: 'Mêmes réponses que la fiche 0131.', zone: 'Allada centre', total: 19, reste: 1, x: 186, y: 66 },
+  { n: '0249', ag: 'Rachid B.', code: '03', jour: 'mercredi 23', deb: '08:20', fin: 'absente', duree: 'inconnue', pb: 'Heure de fin absente', det: 'La durée ne peut pas être calculée.', zone: 'Sékou', total: 13, reste: 1, x: 120, y: 112 },
+  { n: '0312', ag: 'Mariam K.', code: '15', jour: 'jeudi 24', deb: '15:02', fin: '15:44', duree: '42 min', pb: 'Agent sans zone', det: "Aucune zone n'était affectée ce jour-là.", zone: 'Aucune zone', total: 15, reste: 1, x: 150, y: 116 },
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { menu: props.menu === 'ouvert', i: props.fiche ?? 0, dec: {}, rejet: false, motif: '', largeur: 0 };
+    this.racine = (el) => { this.el = el; };
+  }
+  componentDidMount() {
+    if (this.props.mode || !this.el || typeof ResizeObserver === 'undefined') return;
+    this.ro = new ResizeObserver(() => { const l = this.el ? this.el.clientWidth : 0; if (l && l !== this.state.largeur) this.setState({ largeur: l }); });
+    this.ro.observe(this.el);
+  }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  renderVals() {
+    const s = this.state, l = s.largeur || 1360;
+    const mode = this.props.mode ?? (l < 700 ? 'tel' : l < 1100 ? 'tab' : 'pc');
+    const petit = mode === 'tel', pc = mode === 'pc';
+    const t = TEINTES[this.props.couleur] ?? TEINTES.petrole;
+    const [a, j] = s.cell ?? [0, 0];
+    const du = (nom, k) => FICHES.filter((x) => x.ag === nom && x.jour === LONGS[k]);
+    const [nom, nb] = AGENTS[a], la = du(nom, j), n = nb[j];
+    return {
+      t, racine: this.racine, onglets: mode === 'tab', tiroir: mode === 'tel', nomVisible: mode !== 'tel', menuOuvert: mode === 'tel' && s.menu, ouvrirMenu: () => this.setState({ menu: true }), fermerMenu: () => this.setState({ menu: false }), hauteur: this.props.hauteur ?? '860px', marge: petit ? '16px' : '26px', large: pc, etroit: !pc,
+      colonnes: pc ? 'minmax(0, 1fr) 380px' : 'minmax(0, 1fr)', rangs: pc ? 'minmax(0, 1fr)' : 'auto minmax(0, 1fr)',
+      filetG: pc ? `2px solid ${t.i}` : '0', filetH: pc ? '0' : `2px solid ${t.i}`,
+      nomL: petit ? '78px' : '170px', nomT: petit ? '15px' : '18px', bord: petit ? '8px' : '16px', rang: pc ? '84px' : petit ? '62px' : '74px',
+      menu: ['Suivi', 'À évaluer', 'Fiches', 'Carte', 'Quotas', 'Équipe', 'Messages'].map((nom, c) => { const ici = nom === 'Suivi'; return { nom, nb: nom === 'À évaluer' ? '6' : '', vers: { pc: ['Suivi', 'Main', 'Fiches', 'Carte', 'Quotas', 'Equipe', 'Messages'], tab: ['SuiviTablette', 'CarnetTablette', 'FichesTablette', 'CarteTablette', 'QuotasTablette', 'EquipeTablette', 'MessagesTablette'], tel: ['SuiviListe', 'CarnetListe', 'FichesTelephone', 'CarteTelephone', 'QuotasTelephone', 'EquipeTelephone', 'MessagesTelephone'] }[mode][c] + '.dc.html', courant: ici ? 'page' : undefined, fond: ici ? '#ffffff' : 'transparent', encre: ici ? t.b : '#ffffff', poids: ici ? 700 : 400, trait: ici ? t.b : 'transparent' }; }),
+      jours: JOURS.map((v) => ({ v })),
+      lignes: AGENTS.map(([x, v], ia) => ({ nom: x, cases: v.map((c, k) => { const r = du(x, k).length; return { v: c, vif: r > 0, sous: petit ? `${r} à voir` : `${r} à évaluer`, fond: r ? '#ffe08a' : '#ffffff', trait: ia === a && k === j ? '3px' : '0', dit: `${x}, ${LONGS[k]}, ${c} fiches, ${r} à évaluer`, ouvrir: () => this.setState({ cell: [ia, k] }) }; }) })),
+      totaux: JOURS.map((_, k) => ({ v: AGENTS.reduce((x, [, v]) => x + v[k], 0) })),
+      versFiches: { pc: 'Main', tab: 'CarnetTablette', tel: 'CarnetListe' }[mode] + '.dc.html',
+      choix: { nom, jour: LONGS[j], fiches: la, phrase: n === 0 ? 'Aucune fiche reçue ce jour-là.' : la.length ? `${n} fiches reçues, dont ${la.length} à évaluer.` : `${n} fiches reçues, rien à évaluer.` },
+    };
+  }
+}
+</script>
+</body>
+</html>

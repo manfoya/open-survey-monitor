@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>À évaluer, carnet de terrain</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div ref="{{ racine }}" style="position: relative; min-height: {{ hauteur }}; box-sizing: border-box; display: flex; flex-direction: column; background-color: #ffffff; color: {{ t.i }}; font-family: 'Atkinson Hyperlegible', Verdana, sans-serif; font-size: 16px; line-height: 1.4">
+
+<header style="background-color: {{ t.b }}; color: #ffffff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 10px {{ marge }}">
+<sc-if value="{{ tiroir }}" hint-placeholder-val="{{ false }}"><button onClick="{{ ouvrirMenu }}" aria-label="Ouvrir le menu" aria-expanded="{{ menuOuvert }}" style="width: 44px; height: 44px; margin: 0 -14px 0 -8px; border: 0; background: none; padding: 0; display: grid; place-content: center; gap: 5px; cursor: pointer"><span style="width: 24px; height: 3px; background-color: #ffffff"></span><span style="width: 24px; height: 3px; background-color: #ffffff"></span><span style="width: 24px; height: 3px; background-color: #ffffff"></span></button></sc-if>
+<button style="min-height: 44px; border: 0; background: none; color: #ffffff; font: 700 20px 'Zilla Slab', Georgia, serif; padding: 0; text-align: left">Ménages 2026 ▾</button>
+<sc-if value="{{ large }}" hint-placeholder-val="{{ true }}">
+<nav style="display: flex; gap: 4px; flex: 1">
+<sc-for list="{{ menu }}" as="m" hint-placeholder-count="5">
+<a href="{{ m.vers }}" aria-current="{{ m.courant }}" style="min-height: 44px; display: flex; align-items: center; padding: 0 14px; color: {{ m.encre }}; background-color: {{ m.fond }}; text-decoration: none; font-weight: 700">{{ m.nom }}</a>
+</sc-for>
+</nav>
+</sc-if>
+<sc-if value="{{ nomVisible }}" hint-placeholder-val="{{ true }}"><span style="margin-left: auto; font-size: 15px">Judith, chef d'équipe</span></sc-if>
+</header>
+
+<sc-if value="{{ onglets }}" hint-placeholder-val="{{ false }}">
+<nav style="display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 2px solid {{ t.i }}; padding: 0 8px">
+<sc-for list="{{ menu }}" as="m" hint-placeholder-count="5">
+<a href="{{ m.vers }}" aria-current="{{ m.courant }}" style="flex: none; min-height: 46px; display: flex; align-items: center; padding: 0 12px; color: {{ t.i }}; font-weight: {{ m.poids }}; box-shadow: inset 0 -5px 0 {{ m.trait }}; text-decoration: none">{{ m.nom }}</a>
+</sc-for>
+</nav>
+</sc-if>
+
+<main style="flex: 1; display: grid; grid-template-columns: {{ colonnes }}; align-items: stretch">
+
+<sc-if value="{{ voirListe }}" hint-placeholder-val="{{ true }}">
+<section style="border-right: 2px solid {{ t.i }}; min-width: 0">
+<div style="padding: 22px 20px 16px {{ marge }}; display: flex; align-items: baseline; gap: 12px">
+<h1 style="margin: 0; font: 700 34px/1.05 'Zilla Slab', Georgia, serif">À évaluer</h1>
+<span style="font-size: 17px">{{ resume }}</span>
+</div>
+<sc-for list="{{ fiches }}" as="f" hint-placeholder-count="6">
+<button onClick="{{ f.ouvrir }}" style="display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; min-height: 78px; padding: 10px 16px 10px {{ marge }}; border: 0; border-top: 1px solid {{ t.f }}; background-color: {{ f.fond }}; color: {{ t.i }}; font: inherit; text-align: left; cursor: pointer">
+<span style="font: 700 24px 'Zilla Slab', Georgia, serif">{{ f.n }}</span>
+<span style="min-width: 0"><strong style="display: block">{{ f.pb }}</strong><span style="font-size: 15px">{{ f.ag }}, {{ f.jour }}</span></span>
+<sc-if value="{{ f.dec }}" hint-placeholder-val="{{ false }}"><span style="transform: rotate(-6deg); border: 2px solid {{ f.encre }}; color: {{ f.encre }}; font: 700 14px 'Zilla Slab', Georgia, serif; padding: 2px 7px">{{ f.dec }}</span></sc-if>
+</button>
+</sc-for>
+<div style="border-top: 1px solid {{ t.f }}"></div>
+</section>
+</sc-if>
+
+<sc-if value="{{ voirFiche }}" hint-placeholder-val="{{ true }}">
+<section style="min-width: 0; display: flex; flex-direction: column; background-image: repeating-linear-gradient(#ffffff 0 33px, {{ t.l }} 33px 34px)">
+<div style="flex: 1; padding: 22px {{ marge }} 26px; display: flex; flex-direction: column; gap: 22px">
+<sc-if value="{{ petit }}" hint-placeholder-val="{{ false }}"><button onClick="{{ retour }}" style="align-self: flex-start; min-height: 44px; border: 0; background-color: #ffffff; color: {{ t.i }}; font: 700 16px 'Atkinson Hyperlegible', sans-serif; padding: 0 10px 0 0; text-decoration: underline">← Toutes les fiches</button></sc-if>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="font: 700 24px 'Zilla Slab', Georgia, serif; background-color: #ffffff">Fiche</span>
+<span style="display: flex; background-color: #ffffff"><sc-for list="{{ chiffres }}" as="c" hint-placeholder-count="4"><span style="width: 40px; height: 50px; margin-right: -2px; border: 2px solid {{ t.i }}; display: grid; place-items: center; font: 700 30px 'Zilla Slab', Georgia, serif">{{ c.v }}</span></sc-for></span></div>
+<span style="transform: rotate(-5deg); border: 4px double {{ tampon.encre }}; color: {{ tampon.encre }}; background-color: #ffffff; font: 700 24px 'Zilla Slab', Georgia, serif; padding: 6px 16px">{{ tampon.mot }}</span>
+</div>
+
+<div style="background-color: #ffe9a8; padding: 14px 18px"><strong style="font-size: 20px">{{ f.pb }}</strong><div>{{ f.det }}</div></div>
+
+<div style="background-color: #ffffff; border: 2px solid {{ t.i }}; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+<sc-for list="{{ champs }}" as="c" hint-placeholder-count="6">
+<div style="padding: 9px 14px 11px; border-bottom: 1px solid {{ t.f }}; border-right: 1px solid {{ t.f }}"><div style="font-size: 14px; color: {{ t.s }}">{{ c.k }}</div><div style="font: 500 20px 'Zilla Slab', Georgia, serif">{{ c.v }}</div></div>
+</sc-for>
+</div>
+
+<div><h2 style="margin: 0; font: 700 21px/34px 'Zilla Slab', Georgia, serif">Réponses</h2>
+<sc-for list="{{ reponses }}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 16px; line-height: 34px"><span>{{ r.k }}</span><strong>{{ r.v }}</strong></div></sc-for>
+<button onClick="{{ basculer }}" style="min-height: 44px; border: 0; background: none; color: {{ t.i }}; font: 700 16px 'Atkinson Hyperlegible', sans-serif; padding: 0; text-decoration: underline; cursor: pointer">{{ motTout }}</button></div>
+
+<sc-if value="{{ croquisDedans }}" hint-placeholder-val="{{ false }}">
+<div style="background-color: #ffffff; border: 2px solid {{ t.i }}; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center">
+<svg viewBox="0 0 300 200" style="width: 210px; height: 140px; flex: none" role="img" aria-label="Croquis de la zone"><circle cx="150" cy="100" r="84" fill="{{ t.c }}" stroke="{{ t.i }}" stroke-width="2.5" stroke-dasharray="8 6"></circle><g fill="{{ t.p }}"><circle cx="118" cy="70" r="6"></circle><circle cx="166" cy="58" r="6"></circle><circle cx="136" cy="126" r="6"></circle><circle cx="190" cy="92" r="6"></circle></g><circle cx="{{ f.x }}" cy="{{ f.y }}" r="{{ f.r }}" fill="{{ t.b }}"></circle></svg>
+<div style="flex: 1 1 150px"><strong>{{ f.zone }}</strong><div style="font-size: 15px">{{ position }}</div></div>
+</div>
+</sc-if>
+</div>
+
+<div style="background-color: #ffffff; border-top: 2px solid {{ t.i }}; padding: 16px {{ marge }}">
+<sc-if value="{{ aDecider }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 12px">
+<button onClick="{{ rejeter }}" style="flex: 1; min-height: 54px; border: 2px solid #a3161a; background-color: #ffffff; color: #a3161a; font: 700 19px 'Zilla Slab', Georgia, serif; cursor: pointer">Rejeter</button>
+<button onClick="{{ valider }}" style="flex: 2; min-height: 54px; border: 2px solid {{ t.i }}; background-color: {{ t.i }}; color: #ffffff; font: 700 19px 'Zilla Slab', Georgia, serif; cursor: pointer">Valider la fiche</button>
+</div>
+</sc-if>
+<sc-if value="{{ rejet }}" hint-placeholder-val="{{ false }}">
+<label for="motif" style="display: block; font-weight: 700; margin-bottom: 6px">Pourquoi la rejeter ?</label>
+<textarea id="motif" value="{{ motif }}" onChange="{{ ecrire }}" rows="2" style="width: 100%; box-sizing: border-box; border: 2px solid {{ t.i }}; font: 16px 'Atkinson Hyperlegible', sans-serif; padding: 8px 10px; margin-bottom: 10px; resize: none"></textarea>
+<div style="display: flex; gap: 12px"><button onClick="{{ annuler }}" style="flex: 1; min-height: 48px; border: 2px solid {{ t.i }}; background-color: #ffffff; color: {{ t.i }}; font: 700 17px 'Zilla Slab', Georgia, serif">Annuler</button><button onClick="{{ confirmer }}" disabled="{{ sansMotif }}" style="flex: 2; min-height: 48px; border: 0; background-color: #a3161a; opacity: {{ force }}; color: #ffffff; font: 700 17px 'Zilla Slab', Georgia, serif">Confirmer le rejet</button></div>
+</sc-if>
+<sc-if value="{{ decidee }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px"><span>Décision enregistrée à votre nom.</span><button onClick="{{ reprendre }}" style="min-height: 48px; border: 2px solid {{ t.i }}; background-color: #ffffff; color: {{ t.i }}; font: 700 17px 'Zilla Slab', Georgia, serif; padding: 0 18px">Changer la décision</button></div>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ large }}" hint-placeholder-val="{{ true }}">
+<aside style="border-left: 2px solid {{ t.i }}; padding: 24px 24px 24px 26px; min-width: 0">
+<h2 style="margin: 0 0 4px; font: 700 23px 'Zilla Slab', Georgia, serif">{{ f.zone }}</h2>
+<p style="margin: 0 0 14px">{{ position }}</p>
+<svg viewBox="0 0 300 240" style="width: 100%; display: block" role="img" aria-label="Croquis de la zone et des fiches du jour"><circle cx="150" cy="116" r="108" fill="{{ t.c }}" stroke="{{ t.i }}" stroke-width="2" stroke-dasharray="7 6"></circle><g fill="{{ t.p }}"><circle cx="118" cy="70" r="5"></circle><circle cx="166" cy="58" r="5"></circle><circle cx="106" cy="136" r="5"></circle><circle cx="190" cy="92" r="5"></circle><circle cx="146" cy="176" r="5"></circle><circle cx="82" cy="104" r="5"></circle><circle cx="208" cy="146" r="5"></circle></g><circle cx="{{ f.x }}" cy="{{ f.y }}" r="{{ f.r }}" fill="{{ t.b }}"></circle></svg>
+<h2 style="margin: 26px 0 8px; font: 700 20px 'Zilla Slab', Georgia, serif">{{ f.ag }}, {{ f.jour }}</h2>
+<p style="margin: 0">{{ f.total }} fiches envoyées ce jour-là, dont {{ f.reste }} à évaluer.</p>
+</aside>
+</sc-if>
+</main>
+<sc-if value="{{ menuOuvert }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ fermerMenu }}" style="position: absolute; inset: 0; z-index: 20; background-color: rgba(18, 50, 58, 0.55)"></div>
+<div style="position: absolute; left: 0; top: 0; bottom: 0; z-index: 21; width: 290px; box-sizing: border-box; background-color: #ffffff; border-right: 2px solid {{ t.i }}; display: flex; flex-direction: column">
+<div style="background-color: {{ t.b }}; color: #ffffff; padding: 10px 8px 14px 16px; display: flex; justify-content: space-between; align-items: flex-start"><div><strong style="display: block; font: 700 22px/44px 'Zilla Slab', Georgia, serif">Ménages 2026</strong>Judith, chef d'équipe</div><button onClick="{{ fermerMenu }}" aria-label="Fermer le menu" style="width: 44px; height: 44px; border: 0; background: none; color: #ffffff; font: 400 30px/1 Arial, sans-serif; cursor: pointer">×</button></div>
+<nav><sc-for list="{{ menu }}" as="m" hint-placeholder-count="7"><a href="{{ m.vers }}" aria-current="{{ m.courant }}" style="display: flex; justify-content: space-between; align-items: center; min-height: 54px; padding: 0 16px; border-bottom: 1px solid {{ t.f }}; box-shadow: inset 6px 0 0 {{ m.trait }}; color: {{ t.i }}; font-size: 18px; font-weight: {{ m.poids }}; text-decoration: none">{{ m.nom }}<sc-if value="{{ m.nb }}" hint-placeholder-val="{{ false }}"><span style="background-color: #ffe08a; padding: 1px 10px; font-weight: 700">{{ m.nb }}</span></sc-if></a></sc-for></nav>
+<div style="padding: 18px 16px; display: flex; flex-direction: column; gap: 4px"><a href="#" style="min-height: 44px; display: flex; align-items: center; color: {{ t.i }}">Changer d'enquête</a><a href="#" style="min-height: 44px; display: flex; align-items: center; color: {{ t.i }}">Se déconnecter</a></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":null},"menu":{"editor":null},"couleur":{"editor":"enum","options":["petrole","nuit","terre","prune"],"default":"petrole"},"hauteur":{"editor":null},"fiche":{"editor":null},"$preview":{"width":1360,"height":860}}'>
+const TEINTES = {
+  petrole: { b: '#0b5a66', i: '#12323a', s: '#45636b', l: '#d8ebec', f: '#9cc6ca', c: '#eaf5f5', p: '#5f96a0' },
+  nuit: { b: '#1b2a4e', i: '#1b2a4e', s: '#4a5a80', l: '#dbe8f6', f: '#a9c4e4', c: '#edf4fb', p: '#6f8bb5' },
+  terre: { b: '#c43d0a', i: '#1b2a4e', s: '#4a5a80', l: '#dbe8f6', f: '#a9c4e4', c: '#edf4fb', p: '#6f8bb5' },
+  prune: { b: '#6d2150', i: '#32182a', s: '#6b4d62', l: '#f3e1ec', f: '#d9b3ca', c: '#faf1f6', p: '#a87494' },
+};
+const FICHES = [
+  { n: '0147', ag: 'Koffi A.', code: '12', jour: 'lundi 21', deb: '09:14', fin: '09:52', duree: '38 min', pb: 'GPS absent', det: "La tablette n'a envoyé aucune position.", zone: 'Allada centre', total: 16, reste: 1 },
+  { n: '0162', ag: 'Awa S.', code: '07', jour: 'lundi 21', deb: '17:31', fin: '18:02', duree: '31 min', pb: '21e fiche du jour', det: 'Le maximum est de 20 par jour et par agent.', zone: 'Allada nord', total: 22, reste: 2, x: 176, y: 126 },
+  { n: '0163', ag: 'Awa S.', code: '07', jour: 'lundi 21', deb: '18:06', fin: '18:35', duree: '29 min', pb: '22e fiche du jour', det: 'Le maximum est de 20 par jour et par agent.', zone: 'Allada nord', total: 22, reste: 2, x: 132, y: 98 },
+  { n: '0188', ag: 'Koffi A.', code: '12', jour: 'mardi 22', deb: '10:40', fin: '11:15', duree: '35 min', pb: 'Doublon', det: 'Mêmes réponses que la fiche 0131.', zone: 'Allada centre', total: 19, reste: 1, x: 186, y: 66 },
+  { n: '0249', ag: 'Rachid B.', code: '03', jour: 'mercredi 23', deb: '08:20', fin: 'absente', duree: 'inconnue', pb: 'Heure de fin absente', det: 'La durée ne peut pas être calculée.', zone: 'Sékou', total: 13, reste: 1, x: 120, y: 112 },
+  { n: '0312', ag: 'Mariam K.', code: '15', jour: 'jeudi 24', deb: '15:02', fin: '15:44', duree: '42 min', pb: 'Agent sans zone', det: "Aucune zone n'était affectée ce jour-là.", zone: 'Aucune zone', total: 15, reste: 1, x: 150, y: 116 },
+];
+const REPONSES = [['Chef de ménage', 'Femme, 42 ans'], ['Taille du ménage', '5 personnes'], ['Eau de boisson', 'Forage'], ['Électricité', 'Oui'], ['Type de logement', 'Maison'], ['Matériau du toit', 'Tôle'], ['Nombre de pièces', '3'], ['Radio', 'Oui']];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { menu: props.menu === 'ouvert', i: props.fiche ?? 0, ouvert: props.fiche != null, dec: {}, rejet: false, motif: '', largeur: 0 };
+    this.racine = (el) => { this.el = el; };
+  }
+  componentDidMount() {
+    if (this.props.mode || !this.el || typeof ResizeObserver === 'undefined') return;
+    this.ro = new ResizeObserver(() => { const l = this.el ? this.el.clientWidth : 0; if (l && l !== this.state.largeur) this.setState({ largeur: l }); });
+    this.ro.observe(this.el);
+  }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  renderVals() {
+    const s = this.state, l = s.largeur || 1360;
+    const mode = this.props.mode ?? (l < 700 ? 'tel' : l < 1100 ? 'tab' : 'pc');
+    const brut = FICHES[s.i], d = s.dec[brut.n];
+    const encre = { 'Validée': '#17603a', 'Rejetée': '#a3161a' };
+    const reste = FICHES.filter((x) => !s.dec[x.n]).length;
+    const noter = (v) => this.setState({ dec: { ...s.dec, [brut.n]: v }, rejet: false, motif: '' });
+    const f = { x: 0, y: 0, ...brut, r: brut.x ? 11 : 0 };
+    const petit = mode === 'tel';
+    const t = TEINTES[this.props.couleur] ?? TEINTES.petrole;
+    return {
+      t, racine: this.racine, onglets: mode === 'tab', tiroir: mode === 'tel', nomVisible: mode !== 'tel', menuOuvert: mode === 'tel' && s.menu, ouvrirMenu: () => this.setState({ menu: true }), fermerMenu: () => this.setState({ menu: false }), hauteur: this.props.hauteur ?? '860px', marge: petit ? '16px' : '26px',
+      petit, etroit: mode !== 'pc', large: mode === 'pc', reponses: (s.tout ? REPONSES : REPONSES.slice(0, 4)).map(([k, v]) => ({ k, v })),
+      colonnes: petit ? 'minmax(0, 1fr)' : mode === 'tab' ? 'minmax(0, 330px) minmax(0, 1fr)' : 'minmax(0, 390px) minmax(0, 1fr) 340px',
+      voirListe: !petit || !s.ouvert, voirFiche: !petit || s.ouvert, croquisDedans: mode !== 'pc',
+      menu: ['Suivi', 'À évaluer', 'Fiches', 'Carte', 'Quotas', 'Équipe', 'Messages'].map((nom, c) => { const ici = nom === 'À évaluer'; return { nom, nb: nom === 'À évaluer' ? '6' : '', vers: { pc: ['Suivi', 'Main', 'Fiches', 'Carte', 'Quotas', 'Equipe', 'Messages'], tab: ['SuiviTablette', 'CarnetTablette', 'FichesTablette', 'CarteTablette', 'QuotasTablette', 'EquipeTablette', 'MessagesTablette'], tel: ['SuiviListe', 'CarnetListe', 'FichesTelephone', 'CarteTelephone', 'QuotasTelephone', 'EquipeTelephone', 'MessagesTelephone'] }[mode][c] + '.dc.html', courant: ici ? 'page' : undefined, fond: ici ? '#ffffff' : 'transparent', encre: ici ? t.b : '#ffffff', poids: ici ? 700 : 400, trait: ici ? t.b : 'transparent' }; }),
+      basculer: () => this.setState({ tout: !s.tout }), motTout: s.tout ? 'Voir seulement les principales' : 'Voir toutes les réponses',
+      resume: reste ? `${reste} fiches` : 'Tout est traité',
+      fiches: FICHES.map((x, k) => ({ ...x, dec: s.dec[x.n], encre: encre[s.dec[x.n]], fond: k === s.i && !petit ? t.l : '#ffffff', ouvrir: () => this.setState({ i: k, ouvert: true, rejet: false, motif: '' }) })),
+      f, chiffres: brut.n.split('').map((v) => ({ v })),
+      champs: [['Agent', brut.ag], ['Code', brut.code], ['Jour', brut.jour + ' déc.'], ['Durée', brut.duree], ['Début', brut.deb], ['Fin', brut.fin]].map(([k, v]) => ({ k, v })),
+      position: brut.zone === 'Aucune zone' ? 'Position reçue, mais aucune zone pour la comparer.' : brut.x ? 'La position est dans la zone.' : 'Aucune position reçue. Les points sont ses autres fiches du jour.',
+      tampon: { mot: d ?? 'À évaluer', encre: encre[d] ?? t.i },
+      aDecider: !d && !s.rejet, rejet: !d && s.rejet, decidee: !!d,
+      motif: s.motif, sansMotif: !s.motif.trim(), force: s.motif.trim() ? 1 : 0.55,
+      ecrire: (e) => this.setState({ motif: e.target.value }),
+      valider: () => noter('Validée'), rejeter: () => this.setState({ rejet: true }), annuler: () => this.setState({ rejet: false }),
+      confirmer: () => { if (s.motif.trim()) noter('Rejetée'); }, reprendre: () => noter(undefined),
+      retour: () => this.setState({ ouvert: false, rejet: false }),
+    };
+  }
+}
+</script>
+</body>
+</html>

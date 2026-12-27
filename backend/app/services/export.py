@@ -14,15 +14,16 @@ from zoneinfo import ZoneInfo
 import xlsxwriter
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.controles import Resultat
-from app.models.donnees import Soumission
+from app.models.donnees import ExportFiches, Soumission
 from app.models.enquetes import Droit, Membre
 from app.services.controles import Zonage
 from app.services.conversion import en_texte
 from app.services.evaluations import (
-    Filtres, a_le_droit, etat_de, filtrees, noms_des_membres, zones_du_jour,
+    EtatFiche, Filtres, a_le_droit, condition_etat, etat_de, filtrees, noms_des_membres,
+    zones_du_jour,
 )
 from app.services.fiches import entree
 from app.services.variables import variables_importantes
@@ -114,7 +115,8 @@ def _ligne(soumission, contexte: dict) -> list:
     return cellules
 
 
-def _ecrire(chemin: str, dossier: str, titres: list, requete, contexte: dict):
+def _ecrire(chemin: str, dossier: str, titres: list, requete, contexte: dict) -> int:
+    """Renvoie le nombre de fiches écrites."""
     classeur = xlsxwriter.Workbook(chemin, {
         "constant_memory": True, "tmpdir": dossier,
         "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False,
@@ -137,11 +139,17 @@ def _ecrire(chemin: str, dossier: str, titres: list, requete, contexte: dict):
             ecrire(rang, _ligne(soumission, contexte))
         dernier = lot[-1].id
     classeur.close()
+    return rang
 
 
-def exporter(db: Session, moi: Membre, filtres: Filtres):
-    """(dossier temporaire, fichier). L'appelant supprime le dossier après usage."""
+def exporter(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche = None):
+    """
+    (dossier temporaire, fichier, nombre de fiches). L'appelant supprime le dossier après
+    usage.
+    """
     requete = filtrees(db, moi, filtres).filter(Soumission.supprimee_le.is_(None))
+    if etat:
+        requete = requete.filter(condition_etat(etat))
     if requete.count() > LIGNES_MAX:
         raise HTTPException(
             status_code=400, detail="Trop de fiches pour une feuille Excel : filtrez la période."
@@ -165,11 +173,36 @@ def exporter(db: Session, moi: Membre, filtres: Filtres):
     try:
         chemin = os.path.join(dossier, "fiches.xlsx")
         os.close(os.open(chemin, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        _ecrire(chemin, dossier, TITRES + [v.libelle for v in variables], requete, contexte)
+        nombre = _ecrire(
+            chemin, dossier, TITRES + [v.libelle for v in variables], requete, contexte
+        )
     except BaseException:
         shutil.rmtree(dossier, ignore_errors=True)
         raise
-    return dossier, chemin
+    return dossier, chemin, nombre
+
+
+def tracer(db: Session, moi: Membre, filtres: Filtres, etat: EtatFiche, nombre: int):
+    choisis = {
+        "membre_id": filtres.membre_id,
+        "avec_equipe": filtres.avec_equipe if filtres.membre_id else None,
+        "du": filtres.du and filtres.du.isoformat(),
+        "au": filtres.au and filtres.au.isoformat(),
+        "etat": etat and etat.value,
+    }
+    db.add(ExportFiches(
+        enquete_id=moi.enquete_id, membre_id=moi.id, fiches=nombre,
+        filtres={nom: valeur for nom, valeur in choisis.items() if valeur is not None},
+    ))
+
+
+def lister_traces(db: Session, enquete_id: int, page: int, taille: int):
+    requete = db.query(ExportFiches).filter(ExportFiches.enquete_id == enquete_id)
+    elements = (
+        requete.options(joinedload(ExportFiches.membre).joinedload(Membre.user))
+        .order_by(ExportFiches.id.desc()).offset((page - 1) * taille).limit(taille).all()
+    )
+    return requete.count(), elements
 
 
 class FichierEphemere(FileResponse):

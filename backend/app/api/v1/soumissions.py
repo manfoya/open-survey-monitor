@@ -1,6 +1,7 @@
 # backend/app/api/v1/soumissions.py
 """Soumissions d'une enquête : listes, nombres et décisions."""
 
+import shutil
 from datetime import date
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -8,14 +9,14 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps_enquetes import ID_MAX, exiger_droit, get_membre
+from app.api.deps_enquetes import ID_MAX, exiger_droit, exiger_responsable, get_membre
 from app.core.database import get_db
 from app.models.controles import TypeRegle
 from app.models.donnees import Soumission, StatutSoumission, Validite
 from app.models.enquetes import Droit, Membre
 from app.schemas.soumissions import (
     AgentsParJour, ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, Points, SoumissionBase,
-    SoumissionDetail, SoumissionOut, ZoneDuJour,
+    SoumissionDetail, SoumissionOut, ZoneDuJour, ExportOut, PageExports,
 )
 from app.services import evaluations, export, fiches, tableaux
 from app.services.controles import Zonage
@@ -169,6 +170,7 @@ def lire_points(
 
 @router.get("/{enquete_id}/soumissions/export.xlsx", response_class=export.FichierEphemere)
 def exporter_fiches(
+    etat: Optional[EtatFiche] = None,
     choix: Filtres = Depends(filtres),
     membre: Membre = Depends(exiger_droit(Droit.exporter_fiches)),
     db: Session = Depends(get_db),
@@ -176,8 +178,36 @@ def exporter_fiches(
     # Une même vue de la base pour tout le fichier, même si une synchro passe pendant ce temps.
     db.commit()
     db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-    dossier, chemin = export.exporter(db, membre, choix)
-    return export.FichierEphemere(dossier, chemin, f"enquete-{membre.enquete_id}-fiches.xlsx")
+    dossier, chemin, nombre = export.exporter(db, membre, choix, etat)
+    nom = f"enquete-{membre.enquete_id}-fiches.xlsx"
+    # Pas de fichier sans trace.
+    try:
+        export.tracer(db, membre, choix, etat, nombre)
+        db.commit()
+    except BaseException:
+        shutil.rmtree(dossier, ignore_errors=True)
+        raise
+    return export.FichierEphemere(dossier, chemin, nom)
+
+
+@router.get("/{enquete_id}/exports", response_model=PageExports)
+def lister_exports(
+    page: int = PAGE,
+    taille: int = TAILLE,
+    membre: Membre = Depends(exiger_responsable),
+    db: Session = Depends(get_db),
+):
+    total, elements = export.lister_traces(db, membre.enquete_id, page, taille)
+    return PageExports(
+        total=total, page=page, taille=taille,
+        elements=[
+            ExportOut(
+                id=e.id, membre_id=e.membre_id, username=e.membre.user.username,
+                fait_le=e.fait_le, filtres=e.filtres, fiches=e.fiches,
+            )
+            for e in elements
+        ],
+    )
 
 
 @router.get("/{enquete_id}/soumissions/{soumission_id}", response_model=SoumissionDetail)
