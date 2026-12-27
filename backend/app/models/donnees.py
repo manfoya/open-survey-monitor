@@ -82,6 +82,8 @@ class VariableEnquete(Base):
     repetee = Column(Boolean, nullable=False, default=False, server_default="false")
     # Rang parmi les variables affichées en premier sur une fiche. Vide : pas choisie.
     rang_fiche = Column(Integer, nullable=True)
+    # Place dans le questionnaire, d'après le dernier import.
+    ordre = Column(Integer, nullable=False, default=0, server_default="0")
 
     modalites = relationship(
         "ModaliteEnquete", order_by="ModaliteEnquete.ordre", cascade="all, delete-orphan"

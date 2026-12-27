@@ -54,7 +54,7 @@ def enregistrer_variables(db: Session, enquete: Enquete, variables_source: list)
     """
     existantes = {v.nom_source: v for v in lister_variables(db, enquete.id)}
     nouvelles, recues = [], set()
-    for decrite in variables_source:
+    for ordre, decrite in enumerate(variables_source):
         decrite = VariableSource(**sans_caracteres_nuls(vars(decrite)))
         recues.add(decrite.nom)
         variable = existantes.get(decrite.nom)
@@ -66,6 +66,7 @@ def enregistrer_variables(db: Session, enquete: Enquete, variables_source: list)
             db.add(variable)
             existantes[decrite.nom] = variable
             nouvelles.append(decrite.nom)
+        variable.ordre = ordre
         variable.type = decrite.type
         variable.repetee = decrite.repetee
         variable.absente_de_la_source = False

@@ -15,7 +15,7 @@ from app.schemas.soumissions import (
     ControleOut, DecisionIn, DecisionOut, Nombres, PageSoumissions, ParJour, SoumissionBase,
     SoumissionDetail, SoumissionOut,
 )
-from app.services import evaluations
+from app.services import evaluations, fiches
 
 router = APIRouter()
 
@@ -64,8 +64,11 @@ def _page(db: Session, membre: Membre, page: int, taille: int, resultat) -> Page
 
 def _detail(db: Session, soumission: Soumission, membre: Membre) -> SoumissionDetail:
     detail = evaluations.a_le_droit(membre, Droit.voir_details_controles)
+    importantes, fiche = fiches.composer(db, soumission)
     return SoumissionDetail(
         **_sorties(db, [soumission], membre)[0].model_dump(),
+        importantes=importantes,
+        fiche=fiche,
         decisions=[
             DecisionOut(
                 id=d.id, membre_id=d.membre_id, username=d.membre.user.username,
