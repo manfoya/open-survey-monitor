@@ -92,8 +92,9 @@ def supprimer_niveau(
 gestionnaire = exiger_droit(Droit.gerer_membres)
 
 
-def _sortie(membre: Membre) -> MembreOut:
+def _sortie(membre: Membre, concernees: int = 0) -> MembreOut:
     return MembreOut(
+        soumissions_concernees=concernees or None,
         id=membre.id,
         user_id=membre.user_id,
         username=membre.user.username,
@@ -116,9 +117,11 @@ def ajouter_membre(
     acteur: Membre = Depends(gestionnaire),
     db: Session = Depends(get_db),
 ):
-    nouveau = regles.ajouter_membre(db, acteur.enquete, acteur, **donnees.model_dump())
+    nouveau, concernees = regles.ajouter_membre(
+        db, acteur.enquete, acteur, **donnees.model_dump()
+    )
     db.commit()
-    return _sortie(nouveau)
+    return _sortie(nouveau, concernees)
 
 
 @router.patch("/{enquete_id}/membres/{membre_id}", response_model=MembreOut)
@@ -129,11 +132,11 @@ def modifier_membre(
     db: Session = Depends(get_db),
 ):
     cible = regles.lire_subordonne(db, acteur, membre_id)
-    regles.modifier_membre(
+    concernees = regles.modifier_membre(
         db, acteur.enquete, acteur, cible, donnees.model_dump(exclude_unset=True)
     )
     db.commit()
-    return _sortie(cible)
+    return _sortie(cible, concernees)
 
 
 @router.delete("/{enquete_id}/membres/{membre_id}", status_code=204)

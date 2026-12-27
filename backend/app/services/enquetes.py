@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.enquetes import (
     NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
 )
+from app.models.donnees import Soumission
 from app.models.users import User
 from app.services.soumissions import rattacher
 
@@ -293,24 +294,59 @@ def _verifier_place(db: Session, acteur: Membre, niveau: Niveau, chef_id: int):
         raise HTTPException(status_code=400, detail="Le chef doit être placé plus haut.")
 
 
-def _verifier_code(db: Session, niveau: Niveau, code_agent: str, membre: Membre = None):
-    if code_agent is None:
-        return
-    if Droit.collecter.value not in niveau.droits:
-        raise HTTPException(
-            status_code=400, detail="Un code agent exige le droit collecter."
-        )
-    # Les membres retirés gardent leur code.
-    autre = db.query(Membre).filter_by(enquete_id=niveau.enquete_id, code_agent=code_agent).first()
-    if autre and (not membre or autre.id != membre.id):
-        raise HTTPException(status_code=409, detail="Ce code agent est déjà réservé.")
+def _soumissions_du_code(db: Session, enquete_id: int, code_agent: str) -> int:
+    return db.query(Soumission).filter_by(enquete_id=enquete_id, code_agent=code_agent).count()
+
+
+def _verifier_code(
+    db: Session, niveau: Niveau, code_agent: str, membre: Membre,
+    acteur: Membre, confirmer: bool,
+) -> int:
+    """
+    Contrôle un code posé sur `membre` (None pour une nouvelle ligne). Un code qui a
+    des soumissions ne change de mains que si le responsable principal confirme.
+    Renvoie le nombre de soumissions concernées.
+    """
+    if code_agent is not None and Droit.collecter.value not in niveau.droits:
+        raise HTTPException(status_code=400, detail="Un code agent exige le droit collecter.")
+    ancien = membre.code_agent if membre else None
+    if code_agent == ancien:
+        return 0
+
+    responsable_principal = acteur.niveau.position == 1
+    concernees = _soumissions_du_code(db, niveau.enquete_id, ancien) if ancien else 0
+    detenteur = None
+    if code_agent is not None:
+        # Les membres retirés gardent leur code.
+        detenteur = db.query(Membre).filter_by(
+            enquete_id=niveau.enquete_id, code_agent=code_agent
+        ).first()
+    if detenteur:
+        siennes = _soumissions_du_code(db, niveau.enquete_id, code_agent)
+        if not siennes or not responsable_principal:
+            raise HTTPException(status_code=409, detail="Ce code agent est déjà réservé.")
+        concernees += siennes
+
+    if concernees and not (confirmer and responsable_principal):
+        raise HTTPException(status_code=409, detail={
+            "message": "Ce code a des soumissions. Seul le responsable principal peut "
+                       "passer outre, avec une confirmation explicite.",
+            "soumissions_concernees": concernees,
+        })
+    if detenteur:
+        detenteur.code_agent = None
+        db.flush()
+    return concernees
 
 
 def ajouter_membre(
     db: Session, enquete: Enquete, acteur: Membre,
-    username: str, niveau_id: int, chef_id=None, code_agent=None,
-) -> Membre:
-    """Ajoute un membre, ou réactive sa ligne s'il avait été retiré."""
+    username: str, niveau_id: int, chef_id=None, code_agent=None, confirmer=False,
+):
+    """
+    Ajoute un membre, ou réactive sa ligne s'il avait été retiré. Renvoie le membre
+    et le nombre de soumissions touchées par un changement de code.
+    """
     verifier_modifiable(enquete)
     niveau = lire_niveau(db, enquete.id, niveau_id)
     chef_id = chef_id or acteur.id
@@ -321,7 +357,7 @@ def ajouter_membre(
         raise HTTPException(status_code=409, detail="Cette personne est déjà membre.")
     if code_agent is None and membre:
         code_agent = membre.code_agent
-    _verifier_code(db, niveau, code_agent, membre)
+    concernees = _verifier_code(db, niveau, code_agent, membre, acteur, confirmer)
     verifier_multi(db, user.id, enquete.id, niveau.multi_enquetes)
 
     if not membre:
@@ -332,13 +368,16 @@ def ajouter_membre(
     membre.code_agent = code_agent
     membre.retire_le = None
     rattacher(db, enquete.id)
-    return membre
+    return membre, concernees
 
 
 def modifier_membre(
     db: Session, enquete: Enquete, acteur: Membre, membre: Membre, changements: dict
 ):
-    """changements : niveau_id, chef_id, code_agent (None efface le code)."""
+    """
+    changements : niveau_id, chef_id, code_agent (None efface le code), confirmer.
+    Renvoie le nombre de soumissions touchées par un changement de code.
+    """
     verifier_modifiable(enquete)
     niveau = lire_niveau(db, enquete.id, changements.get("niveau_id") or membre.niveau_id)
     chef_id = changements.get("chef_id") or membre.chef_id
@@ -351,7 +390,9 @@ def modifier_membre(
                 raise HTTPException(
                     status_code=409, detail="Ses subordonnés doivent rester placés plus bas."
                 )
-    _verifier_code(db, niveau, code_agent, membre)
+    concernees = _verifier_code(
+        db, niveau, code_agent, membre, acteur, changements.get("confirmer", False)
+    )
     if niveau.id != membre.niveau_id:
         verifier_multi(db, membre.user_id, enquete.id, niveau.multi_enquetes)
 
@@ -359,6 +400,7 @@ def modifier_membre(
     membre.chef_id = chef_id
     membre.code_agent = code_agent
     rattacher(db, enquete.id)
+    return concernees
 
 
 def retirer_membre(db: Session, enquete: Enquete, membre: Membre):
