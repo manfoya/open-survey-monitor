@@ -16,7 +16,7 @@ from app.models.enquetes import (
 from app.models.users import User
 
 TRANSITIONS = {
-    StatutEnquete.preparation: {StatutEnquete.active},
+    StatutEnquete.preparation: {StatutEnquete.active, StatutEnquete.terminee},
     StatutEnquete.active: {StatutEnquete.terminee},
     StatutEnquete.terminee: {StatutEnquete.active},
 }
