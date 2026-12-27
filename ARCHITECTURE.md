@@ -48,12 +48,13 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 | Droit | Effet |
 |---|---|
 | `collecter` | Peut avoir un code agent, des soumissions et des objectifs de quota |
-| `voir_details_controles` | Voit pourquoi une soumission a échoué |
-| `evaluer_soumissions` | Valide ou rejette les soumissions « à évaluer » des membres placés sous lui |
+| `voir_details_controles` | Voit la raison d'une validité : contrôles, problèmes acceptés et motifs. Sans lui, on voit seulement la validité |
+| `evaluer_soumissions` | Valide les soumissions `a_evaluer`, rejette les soumissions `a_evaluer` ou `invalide`, des membres placés sous lui |
 | `valider_invalides` | Valide malgré tout une soumission `invalide` d'un membre placé sous lui, avec un motif |
+| `rejeter_valides` | Rejette une soumission d'un membre placé sous lui dont tous les contrôles sont bons |
 | `gerer_membres` | Ajoute et modifie des membres |
 | `gerer_quotas` | Crée les quotas et fixe les objectifs |
-| `gerer_zones` | Crée les zones et les affecte |
+| `gerer_zones` | Crée les zones et les affecte aux personnes placées sous soi ; le niveau 1 peut aussi s'affecter lui-même. Une zone affectée à quelqu'un d'autre n'est modifiée que par son supérieur |
 | `gerer_regles` | Modifie les règles de contrôle et les variables |
 | `envoyer_messages` | Envoie des messages dans l'enquête |
 
@@ -106,16 +107,16 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent, retire_le |
 | `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide), format_date, valeurs_statut, absente_de_la_source |
 | `modalites` | variable_id, valeur, libelle, ordre |
-| `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), supprimee_le |
+| `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), supprimee_le, validite (valide, invalide, a_evaluer ou vide), reponses_changees_depuis_rejet |
 | `regles` | enquete_id, type, active, parametres |
 | `controles` | soumission_id, type_regle, resultat, valeur |
-| `evaluations` | soumission_id, membre_id (qui décide), decision (validee, rejetee), motif, decide_le |
+| `evaluations` | soumission_id, membre_id (qui décide), decision (validee, rejetee), motif, decide_le, problemes (acceptés), reponses_empreinte |
 | `zones` | enquete_id, nom, latitude, longitude, rayon_metres |
-| `affectations` | zone_id, membre_id, date_debut, date_fin, est_active |
+| `affectations` | enquete_id, zone_id, membre_id, date_debut, date_fin, est_active |
 | `quotas` | enquete_id, description, definition, est_actif |
 | `objectifs_quota` | quota_id, membre_id, cible |
 | `messages` | enquete_id, expediteur, cible (tous, un niveau ou un membre), titre, contenu |
-| `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, erreur |
+| `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, erreur, suppressions_acceptees, suppressions_refusees |
 
 ### Contraintes
 - `membres` : (user_id, enquete_id) unique.
@@ -126,7 +127,9 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 - `soumissions` : (enquete_id, id_source) unique.
 - `variables` : (enquete_id, nom_source) unique. Une fonction n'est portée que par une variable.
 - `synchros` : une seule en attente ou en cours par enquête.
-- Les tables `ancien_variables` et `ancien_modalites` servent à l'ancienne application jusqu'à l'étape 7.
+- `regles` : (enquete_id, type) unique. `controles` : (soumission_id, type_regle) unique.
+- `affectations` : la zone et le membre appartiennent à la même enquête.
+- Les tables `ancien_variables`, `ancien_modalites`, `ancien_zones` et `ancien_affectations` servent à l'ancienne application jusqu'à l'étape 7.
 - Les dates avec heure sont stockées avec fuseau (`timestamptz`). Les règles de jour et d'heure utilisent le fuseau de l'enquête.
 
 ### Principes
@@ -160,7 +163,7 @@ La conversion en colonnes fixes (date, GPS, agent...) se fait ensuite dans une �
 - Heures : `1430` donne 14:30, `930` donne 09:30. Une heure seule sans date d'entretien reste vide. Une fin antérieure au début n'est pas corrigée.
 - GPS : 0,0 compte comme absent.
 - Statut : le responsable indique les valeurs qui veulent dire complet, partiel ou refus. Une valeur non déclarée donne un statut vide. Sans variable de statut, tout est complet.
-- Changer une fonction ou un format reconvertit les soumissions sans retélécharger.
+- Changer une fonction, un format ou le fuseau de l'enquête reconvertit les soumissions et relance les contrôles, sans retélécharger.
 
 ### Connecteur CSPro
 - Il se relie directement au serveur CSWeb. La base MySQL intermédiaire disparaît.
@@ -194,28 +197,46 @@ La synchro se lance par un bouton et de façon planifiée.
 
 ## 8. Contrôles qualité
 
-Une petite fonction par règle : durée minimale, heures de travail, jours interdits, GPS hors zone, maximum par jour et par agent.
+Une petite fonction par règle. Une règle par type et par enquête, inactive par défaut, réglée avec `gerer_regles`.
 
 - Résultats possibles d'une règle : `reussi`, `echoue`, `a_evaluer`.
 - `a_evaluer` : la donnée nécessaire est absente ou illisible (ex. pas de GPS). Un supérieur doit trancher à la main.
-- La règle GPS utilise le rayon propre à la zone.
 - Une soumission partielle n'est pas une soumission suspecte : les deux sont comptées à part.
-- Changer une règle relance les contrôles sans retélécharger les données.
+- Les contrôles sont recalculés dans la transaction de la synchro, et à chaque changement d'une règle, d'une variable, d'une zone, d'une affectation, d'un code agent, d'un chef ou du fuseau.
 
-### Validité d'une soumission complète
+### Les règles
+Toutes les heures et tous les jours sont ceux du fuseau de l'enquête. Le jour d'une soumission est sa date d'entretien, sinon le jour de son début.
+
+| Règle | Réussie si | `a_evaluer` si |
+|---|---|---|
+| `duree_minimale` (minutes) | durée au moins égale au minimum | début ou fin absent, ou fin avant début |
+| `heures_travail` (début, fin) | début et fin le même jour et dans la plage, bornes comprises, à la minute. La plage ne passe pas minuit | début ou fin absent, ou fin avant début |
+| `jours_interdits` (jours de la semaine, dates) | le jour n'est pas interdit | pas de jour, ou fin avant début |
+| `gps` | dans le rayon d'au moins une zone, distance au mètre, rayon compris | pas de GPS, pas de membre, pas de jour ou pas de zone |
+| `max_par_jour` (maximum) | dans les premières de la journée de l'agent | en trop, ou agent ou jour inconnu |
+
+- Zones utilisées : celles du membre, sinon celles de son chef le plus proche qui en a, actives à la date de l'entretien.
+- Affectation : `est_active` à faux l'annule pour toutes les dates. Pour la terminer sans toucher au passé, on met une `date_fin`.
+- Maximum par jour : par membre, sinon par code agent, sur les soumissions complètes et non supprimées. L'ordre est l'heure de début, puis `id_source`. Les soumissions en trop sont `a_evaluer`, jamais `echoue`. S'il y a dépassement, une soumission sans heure de début est `a_evaluer` et ne prend pas de rang. Une soumission décidée à la main garde son rang.
+
+### Validité d'une soumission
+Seules les soumissions complètes et non supprimées ont une validité.
+
 | Résultat des règles actives | Validité |
 |---|---|
-| Toutes réussies | `valide` |
+| Toutes réussies, ou aucune règle active | `valide` |
 | Au moins une échouée | `invalide` |
 | Aucune échouée, au moins une à évaluer | `a_evaluer` |
 
 ### Évaluation manuelle
-- Un supérieur ayant le droit `evaluer_soumissions` valide ou rejette. La soumission devient `valide` ou `invalide`.
-- Personne n'évalue ses propres soumissions.
-- Un supérieur ayant le droit `valider_invalides` peut aussi valider une soumission `invalide`. L'échec de la règle reste visible.
-- Un motif est obligatoire pour rejeter, et pour valider une soumission `invalide`.
-- On garde qui a décidé, quand et pourquoi. L'historique n'est jamais effacé.
-- Une nouvelle synchro ne supprime pas la décision. Si la soumission a changé à la source, les contrôles sont relancés et l'ancienne décision ne s'applique plus.
+- Valider une soumission `a_evaluer` demande `evaluer_soumissions` ; une soumission `invalide`, `valider_invalides`.
+- Rejeter une soumission `a_evaluer` ou `invalide` demande `evaluer_soumissions` ; une soumission dont tous les contrôles sont bons, `rejeter_valides`.
+- Seulement pour les membres placés sous soi, jamais pour ses propres soumissions. Une soumission sans membre : le niveau 1 seulement.
+- Un motif est obligatoire pour rejeter, pour valider une soumission `invalide` et pour remplacer une décision.
+- Une décision ne peut être remplacée que par son auteur ou par un membre placé au-dessus de lui, avec le droit nécessaire. Rétablir une soumission rejetée dont les contrôles sont bons demande `evaluer_soumissions` ou `rejeter_valides`.
+- On garde qui a décidé, quand et pourquoi. L'historique n'est jamais effacé. Seule la dernière décision compte.
+- **Validation** : elle s'applique tant que les réponses sont les mêmes qu'au moment de la décision et que chaque problème actuel (règle et résultat) faisait partie de ceux acceptés. Elle n'est jamais perdue : si la cause disparaît, elle s'applique à nouveau.
+- **Rejet** : définitif pour la machine. Ni une synchro, ni un recalcul, ni un changement de règle ne rend la soumission valide. Les contrôles restent calculés pour information. Si les réponses ont changé depuis, un indicateur le signale.
 - Une soumission `a_evaluer` ne compte pas dans les quotas tant qu'elle n'est pas validée.
 - Le tableau de bord affiche le nombre de soumissions à évaluer, avec une liste pour les traiter.
 
