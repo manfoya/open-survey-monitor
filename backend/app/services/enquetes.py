@@ -262,7 +262,8 @@ def descendants(membres: list, racine_id: int) -> set:
     while a_voir:
         chef_id = a_voir.pop()
         for membre in membres:
-            if membre.chef_id == chef_id:
+            # Les lignes retirées peuvent garder d'anciens chefs : on évite les boucles.
+            if membre.chef_id == chef_id and membre.id not in trouves:
                 trouves.add(membre.id)
                 a_voir.append(membre.id)
     return trouves
@@ -409,3 +410,23 @@ def retirer_membre(db: Session, enquete: Enquete, membre: Membre):
         raise HTTPException(status_code=409, detail="Ce membre a des subordonnés.")
     membre.retire_le = func.now()
     db.flush()
+
+
+def lister_soumissions(
+    db: Session, moi: Membre, page: int, taille: int, statut=None, inclure_supprimees=False
+):
+    """
+    Le niveau 1 voit tout, y compris les soumissions sans membre. Les autres voient
+    les leurs et celles des personnes placées sous eux, membres retirés compris.
+    """
+    requete = db.query(Soumission).filter(Soumission.enquete_id == moi.enquete_id)
+    if moi.niveau.position != 1:
+        tous = db.query(Membre).filter(Membre.enquete_id == moi.enquete_id).all()
+        requete = requete.filter(Soumission.membre_id.in_(descendants(tous, moi.id) | {moi.id}))
+    if statut:
+        requete = requete.filter(Soumission.statut == statut)
+    if not inclure_supprimees:
+        requete = requete.filter(Soumission.supprimee_le.is_(None))
+    total = requete.count()
+    elements = requete.order_by(Soumission.id).offset((page - 1) * taille).limit(taille).all()
+    return total, elements
