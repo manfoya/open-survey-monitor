@@ -314,7 +314,7 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Les listes ne renvoient pas `reponses` : seul le détail les donne.
 - La liste filtre aussi par `etat` (comme la carte) et commence par les plus récentes avec `recentes`.
 - `GET /{enquete_id}/soumissions/agents` donne les personnes du filtre par agent : les membres visibles actifs, et ceux retirés qui ont des fiches.
-- Page Fiches : les filtres sont dans l'adresse de la page. Le détail montre les problèmes, les réponses importantes, toutes les réponses à la demande avec une recherche, et l'historique des décisions.
+- Page Fiches : les filtres sont dans l'adresse de la page. Le détail montre les problèmes, les réponses importantes, toutes les réponses à la demande avec une recherche, et l'historique des décisions. Avec `exporter_fiches`, « Exporter vers Excel » reprend les filtres affichés : le serveur Next relaie le fichier au fur et à mesure (`/enquetes/{id}/fiches/export`), sans le garder en mémoire, et le jeton ne quitte pas les serveurs.
 
 ### Problèmes en français
 - Avec `voir_details_controles`, chaque fiche porte `problemes` : un titre et une précision en français simple (« Durée trop courte », « 6 minutes, minimum 15. »), composés par le serveur. **Le nom technique d'une règle n'est jamais affiché**, ni dans l'interface ni dans l'export. Sans ce droit, `problemes` est vide.

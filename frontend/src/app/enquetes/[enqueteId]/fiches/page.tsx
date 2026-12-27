@@ -4,6 +4,7 @@ import { FiltresFiches } from "@/composants/filtres-fiches";
 import { Alerte, classesBouton, TitreDePage } from "@/composants/ui";
 import { api, ErreurApi } from "@/lib/api";
 import { contexte } from "@/lib/contexte";
+import { peut } from "@/lib/droits";
 import { ecrireFiltres, lireFiltres, parametresApi, type Adresse } from "@/lib/filtres";
 import {
   etatDe,
@@ -17,6 +18,12 @@ import {
 import type { AgentFiltrable, EtatFiche, Nombres, PageFiches } from "@/lib/types";
 
 const TAILLE = 50;
+
+const ECHECS_EXPORT: Record<string, string> = {
+  refus: "Vos droits ne permettent pas d'exporter les fiches.",
+  trop: "Export refusé : trop de fiches ou dates incohérentes. Filtrez la période.",
+  panne: "L'export a échoué, réessayez.",
+};
 
 const COULEURS: Partial<Record<EtatFiche, string>> = {
   valide: "text-valide",
@@ -87,7 +94,21 @@ export default async function Fiches({
 
   return (
     <main className="space-y-4 px-3 py-5 tab:px-6">
-      <TitreDePage>Fiches</TitreDePage>
+      <TitreDePage
+        action={
+          peut(moi, "exporter_fiches") ? (
+            // Un lien ordinaire : Next ne doit pas demander le fichier à l'avance.
+            <a href={`${chemin}/export${ecrireFiltres(filtres)}`} className={classesBouton("contour")}>
+              Exporter vers Excel
+            </a>
+          ) : null
+        }
+      >
+        Fiches
+      </TitreDePage>
+      {typeof adresse.export === "string" && ECHECS_EXPORT[adresse.export] ? (
+        <Alerte>{ECHECS_EXPORT[adresse.export]}</Alerte>
+      ) : null}
       {nombres ? (
         <nav aria-label="État des fiches" className="flex flex-wrap gap-y-1.5">
           {onglets.map((o) => (

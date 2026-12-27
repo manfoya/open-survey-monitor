@@ -1,6 +1,9 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 
 import {
+  API,
   fichesDe,
   lundiDernier,
   sansDefilementHorizontal,
@@ -117,3 +120,46 @@ for (const { nom, viewport } of TAILLES) {
     });
   });
 }
+
+test("l'export Excel suit les filtres, et le jeton reste hors du navigateur", async ({
+  page,
+  request,
+}) => {
+  const { enqueteId, headers, base } = await fichesDe(request, "t.directrice");
+  await seConnecter(page, "t.directrice");
+  const adresses: string[] = [];
+  const autorisations: string[] = [];
+  page.on("request", (r) => {
+    adresses.push(r.url());
+    if (r.headers().authorization) autorisations.push(r.url());
+  });
+  await page.goto(`/enquetes/${enqueteId}/fiches?etat=a_evaluer`);
+
+  const attendu = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Exporter vers Excel" }).click();
+  const fichier = await attendu;
+  expect(fichier.suggestedFilename()).toBe(`enquete-${enqueteId}-fiches.xlsx`);
+  const octets = await readFile((await fichier.path())!);
+  // Un classeur est une archive zip.
+  expect(octets.subarray(0, 2).toString()).toBe("PK");
+  expect(autorisations).toEqual([]);
+  expect(adresses.filter((a) => a.startsWith(new URL(API).origin))).toEqual([]);
+  expect(await page.evaluate(() => document.cookie)).not.toContain("osm_jeton");
+
+  // La trace dit les filtres affichés, et un seul export a été demandé.
+  const traces = await (await request.get(`${base}/exports`, { headers })).json();
+  expect(traces.total).toBe(1);
+  expect(traces.elements[0]).toMatchObject({ filtres: { etat: "a_evaluer" }, fiches: 4 });
+});
+
+test("sans le droit d'exporter : ni bouton ni fichier", async ({ page, request }) => {
+  const { enqueteId } = await fichesDe(request, "t.directrice");
+  await seConnecter(page, "t.chef");
+  await page.goto(`/enquetes/${enqueteId}/fiches`);
+  await expect(page.getByRole("list", { name: "Liste des fiches" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Exporter vers Excel" })).toHaveCount(0);
+
+  await page.goto(`/enquetes/${enqueteId}/fiches/export`);
+  await expect(page).toHaveURL(new RegExp(`/enquetes/${enqueteId}/fiches\\?export=refus$`));
+  await expect(page.getByRole("alert").filter({ hasText: "droits" })).toBeVisible();
+});
