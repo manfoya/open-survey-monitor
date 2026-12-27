@@ -370,3 +370,25 @@ def test_rejection_keeps_its_protection_when_the_answers_change(db, base):
 
     assert decider(base, "sous_chef", "bonne", "validee", "non").status_code == 403
     assert decider(base, "principale", "bonne", "validee", "revu").status_code == 201
+
+
+def test_decision_taken_in_the_meantime_is_not_replaced_unseen(db, base):
+    vue = lire(base, "principale", "sans_heure")["version"]
+    decider(base, "chef", "sans_heure", "validee")
+
+    reponse = decider(base, "principale", "sans_heure", "rejetee", "non", version=vue)
+
+    assert reponse.status_code == 409
+    assert db.query(Evaluation).count() == 1
+    assert decider(base, "principale", "sans_heure", "rejetee", "non").status_code == 201
+
+
+def test_list_and_detail_give_the_same_version_after_a_decision(base):
+    reponse = decider(base, "chef", "sans_heure", "validee")
+    liste = client.get(url(base["enquete"], "/soumissions"),
+                       headers=entetes(base["chef"].user)).json()["elements"]
+
+    versions = {e["id_source"]: e["version"] for e in liste}
+
+    assert versions["sans_heure"] == reponse.json()["version"]
+    assert versions["sans_heure"] == lire(base, "chef", "sans_heure")["version"]

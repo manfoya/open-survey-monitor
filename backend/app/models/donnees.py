@@ -119,6 +119,7 @@ class Soumission(Base):
     )
 
     controles = relationship("Controle", order_by="Controle.type_regle", viewonly=True)
+    evaluations = relationship("Evaluation", order_by="Evaluation.id", viewonly=True)
 
 
 class Synchro(Base):
