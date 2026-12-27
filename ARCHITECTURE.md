@@ -301,6 +301,7 @@ Un quota est un objectif sur toute l'enquête (ex. « 200 femmes interrogées pa
 - `gerer_quotas` crée un quota et fixe les objectifs des personnes placées sous soi ; le niveau 1 fixe ceux de tous, le sien compris.
 - Un quota n'est modifié ou désactivé que par son créateur ou une personne placée au-dessus de lui, et seulement si tous ses objectifs concernent des personnes placées sous soi. Le niveau 1 le peut toujours. Il n'est jamais supprimé.
 - Un membre retiré ne reçoit pas de nouvel objectif. Une cible à 0 est permise.
+- Un objectif est supprimé par qui peut le fixer.
 - Chacun voit les quotas, avec le comptage des soumissions qu'il peut voir, ses objectifs et ceux de ses équipes. L'admin ne voit rien.
 
 ### Soumissions par jour

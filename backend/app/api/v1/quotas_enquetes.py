@@ -56,3 +56,14 @@ def fixer_objectif(
     quotas.fixer_objectif(db, membre, quota_id, membre_id, donnees.cible)
     db.commit()
     return quotas.lister(db, membre, quota_id)[0]
+
+
+@router.delete("/{enquete_id}/quotas/{quota_id}/objectifs/{membre_id}", status_code=204)
+def supprimer_objectif(
+    quota_id: int = Path(..., le=ID_MAX),
+    membre_id: int = Path(..., le=ID_MAX),
+    membre: Membre = Depends(responsable_des_quotas),
+    db: Session = Depends(get_db),
+):
+    quotas.supprimer_objectif(db, membre, quota_id, membre_id)
+    db.commit()

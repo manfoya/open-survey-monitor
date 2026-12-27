@@ -173,9 +173,8 @@ def modifier(db: Session, moi: Membre, quota_id: int, changements: dict) -> Quot
     return quota
 
 
-def fixer_objectif(db: Session, moi: Membre, quota_id: int, membre_id: int, cible: int):
-    verifier_modifiable(moi.enquete)
-    quota = _lire(db, moi.enquete_id, quota_id)
+def _cible(db: Session, moi: Membre, membre_id: int) -> Membre:
+    """Le membre dont je peux fixer ou supprimer les objectifs."""
     membres = _membres(db, moi.enquete_id)
     membre = next((m for m in membres if m.id == membre_id), None)
     if not membre or membre_id not in _places_sous(membres, moi):
@@ -184,7 +183,13 @@ def fixer_objectif(db: Session, moi: Membre, quota_id: int, membre_id: int, cibl
                 status_code=403, detail="Votre objectif est fixé par une personne placée au-dessus."
             )
         raise HTTPException(status_code=404, detail="Membre introuvable")
+    return membre
 
+
+def fixer_objectif(db: Session, moi: Membre, quota_id: int, membre_id: int, cible: int):
+    verifier_modifiable(moi.enquete)
+    quota = _lire(db, moi.enquete_id, quota_id)
+    membre = _cible(db, moi, membre_id)
     objectif = db.query(ObjectifQuota).filter_by(quota_id=quota.id, membre_id=membre_id).first()
     if not objectif:
         if membre.retire_le is not None:
@@ -194,4 +199,15 @@ def fixer_objectif(db: Session, moi: Membre, quota_id: int, membre_id: int, cibl
         )
         db.add(objectif)
     objectif.cible = cible
+    db.flush()
+
+
+def supprimer_objectif(db: Session, moi: Membre, quota_id: int, membre_id: int):
+    verifier_modifiable(moi.enquete)
+    quota = _lire(db, moi.enquete_id, quota_id)
+    _cible(db, moi, membre_id)
+    objectif = db.query(ObjectifQuota).filter_by(quota_id=quota.id, membre_id=membre_id).first()
+    if not objectif:
+        raise HTTPException(status_code=404, detail="Objectif introuvable")
+    db.delete(objectif)
     db.flush()

@@ -7,6 +7,7 @@ from app.main import app
 from app.models.controles import Regle
 from app.models.donnees import VariableEnquete
 from app.models.enquetes import StatutEnquete
+from app.models.quotas_enquetes import ObjectifQuota
 from app.services.controles import recalculer
 from tests import fabriques
 from tests.fabriques import admin, entetes, url
@@ -310,3 +311,44 @@ def test_a_quota_of_the_first_level_is_not_changed_from_below(base):
     quota = creer(base, "principale").json()["id"]
 
     assert appeler(base, "chef", "PATCH", f"/{quota}", est_actif=False).status_code == 403
+
+
+def supprimer(base, quota, qui, cible_de):
+    return appeler(base, qui, "DELETE", f"/{quota}/objectifs/{base[cible_de].id}")
+
+
+def test_a_target_is_deleted_by_those_who_can_set_it(db, base):
+    quota = creer(base, "chef").json()["id"]
+    for qui in ["principale", "chef", "agent", "autre"]:
+        fixer(base, quota, "principale", qui)
+    # Objectif fixé avant le retrait du membre.
+    db.add(ObjectifQuota(enquete_id=base["enquete"].id, quota_id=quota,
+                         membre_id=base["ancien"].id, cible=3))
+    db.commit()
+
+    assert supprimer(base, quota, "chef", "chef").status_code == 403
+    assert supprimer(base, quota, "chef", "autre").status_code == 404
+    assert supprimer(base, quota, "agent", "agent").status_code == 403
+    assert supprimer(base, quota, "chef", "agent").status_code == 204
+    assert supprimer(base, quota, "chef", "agent").status_code == 404
+    assert supprimer(base, quota, "chef", "ancien").status_code == 204   # membre retiré
+    assert set(objectifs(base)) == {"principale", "chef", "autre"}
+
+
+def test_deleting_a_target_lets_the_creator_change_the_quota_again(base):
+    quota = creer(base, "chef").json()["id"]
+    fixer(base, quota, "principale", "autre")
+    assert appeler(base, "chef", "PATCH", f"/{quota}", est_actif=False).status_code == 403
+
+    assert supprimer(base, quota, "principale", "autre").status_code == 204
+
+    assert appeler(base, "chef", "PATCH", f"/{quota}", est_actif=False).status_code == 200
+
+
+def test_targets_of_a_finished_survey_are_kept(db, base):
+    quota = creer(base).json()["id"]
+    fixer(base, quota, "principale", "agent")
+    base["enquete"].statut = StatutEnquete.terminee
+    db.commit()
+
+    assert supprimer(base, quota, "principale", "agent").status_code == 409
