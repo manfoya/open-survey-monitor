@@ -24,6 +24,7 @@ os.environ["SECRET_KEY"] = TEST_SECRET_KEY
 os.environ["SOURCE_SECRET_KEY"] = "cle-fictive-des-sources-pour-les-tests"
 os.environ["ALGORITHM"] = "HS256"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
+os.environ["DEMO"] = ""
 
 
 @pytest.fixture(scope="session")

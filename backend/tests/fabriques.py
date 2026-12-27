@@ -82,3 +82,13 @@ def soumission(db, objet, id_source, membre=None, **champs):
     db.add(ligne)
     db.commit()
     return ligne
+
+
+def routes(routeur, prefixe=""):
+    """(méthode, chemin) de toutes les routes, y compris celles des routeurs inclus."""
+    for route in routeur.routes:
+        if hasattr(route, "path"):
+            for methode in route.methods:
+                yield methode, prefixe + route.path
+        else:
+            yield from routes(route.original_router, prefixe + route.include_context.prefix)

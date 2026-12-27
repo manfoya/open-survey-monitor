@@ -1,17 +1,19 @@
 # backend/app/api/v1/auth.py
 
 from datetime import timedelta
-from fastapi import APIRouter, Depends, Form, HTTPException, status
+from fastapi import APIRouter, Body, Depends, Form, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 # imports internes
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.demo import ROLES, demo_active
 from app.core.security import (
     ACCESS_TOKEN_EXPIRE_MINUTES, create_access_token, get_password_hash, verify_password,
 )
 from app.models.users import User
+from app.schemas.demo import ModeDemo, SessionDemo
 from app.schemas.enquetes import CompteOut
 from app.schemas.token import Token
 from app.services import connexion
@@ -79,3 +81,27 @@ def login_for_access_token(
 def lire_mon_compte(user: User = Depends(get_current_user)):
     """Qui est connecté, admin ou non."""
     return user
+
+
+@router.get("/demo", response_model=ModeDemo)
+def lire_mode_demo():
+    """Publique : l'interface choisit sa page de connexion d'après elle."""
+    return ModeDemo(active=demo_active())
+
+
+@router.post("/demo", response_model=SessionDemo)
+def entrer_en_demo(role: str = Body("", embed=True), db: Session = Depends(get_db)):
+    """Ouvre une session pour un rôle de la démonstration, sans mot de passe."""
+    if not demo_active():
+        raise HTTPException(status_code=404, detail="Not Found")
+    if role not in ROLES:
+        raise HTTPException(status_code=400, detail="Rôle inconnu.")
+    user = par_identifiant(db, ROLES[role])
+    # Pendant la remise à zéro, le personnage n'existe pas encore.
+    if not user or not user.est_actif or user.est_admin:
+        raise HTTPException(
+            status_code=503,
+            detail="La démonstration se prépare. Réessayez dans un instant.",
+        )
+    jeton = create_access_token(subject=user.username, password_hash=user.password_hash)
+    return {"access_token": jeton, "token_type": "bearer"}

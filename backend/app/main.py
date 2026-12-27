@@ -8,6 +8,9 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.deps import get_admin, get_ancien_user
 from app.api.v1 import auth, users, maps, settings, variables, quotas, dictionary, stats, messages, surveys, admin, enquetes, controles, soumissions, quotas_enquetes, messages_enquetes
+from app.core.demo import LectureSeule, verifier_base
+
+verifier_base()
 
 app = FastAPI(
     title="Open Survey Monitor API",
@@ -29,6 +32,8 @@ origins = [
     if origin.strip()
 ] or ["http://localhost:3000"]
 
+# Avant CORS, qui l'entoure : un refus garde ainsi ses en-têtes.
+app.add_middleware(LectureSeule)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
