@@ -17,6 +17,20 @@ from app.services.enquetes import verrouiller_enquete
 from app.services.variables import enregistrer_variables, lister_variables
 
 
+# Au-delà de ces deux seuils à la fois, les suppressions doivent être acceptées.
+SEUIL_SUPPRESSIONS = 10
+SEUIL_SUPPRESSIONS_POUR_CENT = 10
+
+
+class SuppressionsRefusees(ErreurSource):
+    def __init__(self, nombre: int, presentes: int):
+        self.nombre = nombre
+        super().__init__(
+            f"La synchro supprimerait {nombre} soumissions sur {presentes} présentes. "
+            f"Rien n'a été modifié. Pour confirmer, relancez en acceptant {nombre} suppressions."
+        )
+
+
 def executer(db: Session, synchro_id: int):
     """
     Traite une demande prise en charge. La source est lue en entier avant toute
@@ -45,6 +59,8 @@ def executer(db: Session, synchro_id: int):
         synchro.etat = EtatSynchro.echec
         synchro.fin = func.clock_timestamp()
         synchro.erreur = message_sans_source(db.get(Enquete, enquete_id), erreur)
+        if isinstance(erreur, SuppressionsRefusees):
+            synchro.suppressions_refusees = erreur.nombre
         db.commit()
 
 
@@ -83,6 +99,8 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
         raise ErreurSource(
             "La source ne renvoie aucune soumission alors que l'enquête en contient."
         )
+
+    _verifier_suppressions(synchro, existantes, lignes)
 
     enregistrer_variables(db, enquete, variables_source)
     variables = lister_variables(db, enquete.id)
@@ -127,6 +145,17 @@ def _appliquer(db: Session, enquete, synchro, variables_source: list, lignes: di
         setattr(synchro, nom, compteurs[nom])
 
 
+def _verifier_suppressions(synchro, existantes: dict, lignes: dict):
+    presentes = [i for i, s in existantes.items() if s.supprimee_le is None]
+    disparues = sum(1 for i in presentes if i not in lignes)
+    if (
+        disparues >= SEUIL_SUPPRESSIONS
+        and disparues * 100 > len(presentes) * SEUIL_SUPPRESSIONS_POUR_CENT
+        and disparues > (synchro.suppressions_acceptees or 0)
+    ):
+        raise SuppressionsRefusees(disparues, len(presentes))
+
+
 ETATS_ACTIFS = [EtatSynchro.en_attente, EtatSynchro.en_cours]
 
 
@@ -136,13 +165,18 @@ def _synchro_active(db: Session, enquete_id: int) -> bool:
     ).first() is not None
 
 
-def demander(db: Session, enquete: Enquete, user_id: int) -> Synchro:
+def demander(
+    db: Session, enquete: Enquete, user_id: int, suppressions_acceptees: int = None
+) -> Synchro:
     """Le bouton. L'appelant doit avoir verrouillé l'enquête."""
     if enquete.statut != StatutEnquete.active:
         raise HTTPException(status_code=409, detail="Seule une enquête active est synchronisée.")
     if _synchro_active(db, enquete.id):
         raise HTTPException(status_code=409, detail="Une synchro est déjà en attente ou en cours.")
-    synchro = Synchro(enquete_id=enquete.id, origine=OrigineSynchro.manuelle, demandee_par=user_id)
+    synchro = Synchro(
+        enquete_id=enquete.id, origine=OrigineSynchro.manuelle, demandee_par=user_id,
+        suppressions_acceptees=suppressions_acceptees,
+    )
     db.add(synchro)
     db.flush()
     return synchro
