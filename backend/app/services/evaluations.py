@@ -43,7 +43,9 @@ def _visibles(db: Session, moi: Membre):
 def _paginer(requete, page: int, taille: int):
     total = requete.count()
     elements = (
-        requete.options(selectinload(Soumission.controles))
+        requete.options(
+            selectinload(Soumission.controles), selectinload(Soumission.evaluations)
+        )
         .order_by(Soumission.id).offset((page - 1) * taille).limit(taille).all()
     )
     return total, elements
@@ -114,12 +116,14 @@ def decisions(db: Session, soumission_id: int) -> list:
 
 def version(soumission: Soumission) -> str:
     """
-    Résume les réponses et les résultats des contrôles. Le HMAC empêche de deviner les
-    résultats sans voir_details_controles, en essayant toutes les combinaisons.
+    Résume les réponses, les résultats des contrôles et la dernière décision. Le HMAC
+    empêche de deviner les résultats sans voir_details_controles, en essayant toutes les
+    combinaisons.
     """
     contenu = [
         empreinte(soumission.reponses),
         sorted([c.type_regle, c.resultat.value] for c in soumission.controles),
+        soumission.evaluations[-1].id if soumission.evaluations else None,
     ]
     return hmac.new(SECRET_KEY.encode(), json.dumps(contenu).encode(), hashlib.sha256).hexdigest()
 

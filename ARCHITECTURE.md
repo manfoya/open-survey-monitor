@@ -234,7 +234,7 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Valider une soumission `a_evaluer` demande `evaluer_soumissions` ; une soumission `invalide`, `valider_invalides`.
 - Rejeter une soumission `a_evaluer` ou `invalide` demande `evaluer_soumissions` ; une soumission dont tous les contrôles sont bons, `rejeter_valides`.
 - Seulement pour les membres placés sous soi, jamais pour ses propres soumissions. Une soumission sans membre : le niveau 1 seulement.
-- L'API renvoie avec chaque soumission une `version`, qui résume ses réponses et les résultats de ses contrôles. La demande de décision la renvoie ; si elle a changé, la décision est refusée (409).
+- L'API renvoie avec chaque soumission une `version`, qui résume ses réponses, les résultats de ses contrôles et sa dernière décision. La demande de décision la renvoie ; si elle a changé, la décision est refusée (409).
 - Un motif est obligatoire pour rejeter, pour valider une soumission `invalide` et pour remplacer une décision.
 - Une décision ne peut être remplacée que par son auteur ou par un membre placé au-dessus de lui, avec le droit nécessaire. Exception : une validation dont les réponses ont changé depuis ne bloque plus personne ; toute personne ayant le droit peut décider à nouveau. Les rejets ne font pas exception. Rétablir une soumission rejetée dont les contrôles sont bons demande `evaluer_soumissions` ou `rejeter_valides`.
 - On garde qui a décidé, quand et pourquoi. L'historique n'est jamais effacé. Seule la dernière décision compte.
