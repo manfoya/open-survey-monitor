@@ -1,0 +1,188 @@
+# backend/app/services/quotas_enquetes.py
+"""
+Quotas d'une enquête, objectifs des membres et comptage à la demande. Aucun compteur
+n'est stocké. L'appelant doit avoir verrouillé l'enquête avant toute écriture.
+"""
+
+from collections import Counter
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session, selectinload
+
+from app.models.donnees import Soumission, Validite, VariableEnquete
+from app.models.enquetes import Membre
+from app.models.quotas_enquetes import ObjectifQuota, QuotaEnquete
+from app.services.conditions import ConditionInvalide, compiler, valider
+from app.services.conversion import sans_caracteres_nuls
+from app.services.enquetes import descendants, verifier_modifiable
+
+
+def _membres(db: Session, enquete_id: int) -> list:
+    return (
+        db.query(Membre).options(selectinload(Membre.user))
+        .filter(Membre.enquete_id == enquete_id).all()
+    )
+
+
+def _places_sous(membres: list, moi: Membre) -> set:
+    """Membres dont je fixe les objectifs : tous pour le niveau 1, moi compris."""
+    if moi.niveau.position == 1:
+        return {m.id for m in membres}
+    return descendants(membres, moi.id)
+
+
+def _variables(db: Session, enquete_id: int) -> list:
+    return (
+        db.query(VariableEnquete).options(selectinload(VariableEnquete.modalites))
+        .filter(VariableEnquete.enquete_id == enquete_id).all()
+    )
+
+
+def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
+    """
+    Les quotas avec, pour chacun, le comptage des soumissions que je vois, et les
+    objectifs de moi-même et des personnes placées sous moi.
+    """
+    requete = db.query(QuotaEnquete).filter_by(enquete_id=moi.enquete_id)
+    if quota_id is not None:
+        requete = requete.filter_by(id=quota_id)
+    quotas = requete.order_by(QuotaEnquete.id).all()
+    if not quotas:
+        return []
+
+    membres = _membres(db, moi.enquete_id)
+    par_id = {m.id: m for m in membres}
+    sous_moi = _places_sous(membres, moi)
+    visibles = sous_moi | {moi.id}
+
+    soumissions = db.query(
+        Soumission.membre_id, Soumission.validite, Soumission.reponses
+    ).filter(
+        Soumission.enquete_id == moi.enquete_id,
+        Soumission.supprimee_le.is_(None),
+        Soumission.validite.in_([Validite.valide, Validite.a_evaluer]),
+    )
+    if moi.niveau.position != 1:
+        soumissions = soumissions.filter(Soumission.membre_id.in_(visibles))
+    soumissions = soumissions.all()
+
+    objectifs = db.query(ObjectifQuota).filter(
+        ObjectifQuota.quota_id.in_([q.id for q in quotas]),
+        ObjectifQuota.membre_id.in_(visibles),
+    ).order_by(ObjectifQuota.membre_id).all()
+    equipes = {
+        membre_id: descendants(membres, membre_id) | {membre_id}
+        for membre_id in {o.membre_id for o in objectifs}
+    }
+
+    variables = _variables(db, moi.enquete_id)
+    resultats = []
+    for quota in quotas:
+        predicat, signalements = compiler(
+            quota.definition, variables, moi.enquete.fuseau_horaire
+        )
+        nombres = Counter(
+            (ligne.membre_id, ligne.validite) for ligne in soumissions
+            if predicat(ligne.reponses)
+        )
+        resultats.append({
+            "id": quota.id, "description": quota.description,
+            "definition": quota.definition, "est_actif": quota.est_actif,
+            "signalements": signalements,
+            "realises": _total(nombres, Validite.valide),
+            "a_evaluer": _total(nombres, Validite.a_evaluer),
+            "objectifs": [
+                _objectif(o, par_id[o.membre_id], equipes[o.membre_id], nombres)
+                for o in objectifs if o.quota_id == quota.id
+            ],
+        })
+    return resultats
+
+
+def _total(nombres: Counter, validite: Validite) -> int:
+    return sum(n for (_, v), n in nombres.items() if v == validite)
+
+
+def _objectif(objectif, membre: Membre, equipe: set, nombres: Counter) -> dict:
+    realises = sum(nombres[(i, Validite.valide)] for i in equipe)
+    return {
+        "membre_id": membre.id, "username": membre.user.username,
+        "retire": membre.retire_le is not None, "cible": objectif.cible,
+        "realises": realises,
+        "a_evaluer": sum(nombres[(i, Validite.a_evaluer)] for i in equipe),
+        "taux": round(realises * 100 / objectif.cible, 1) if objectif.cible else None,
+    }
+
+
+def _lire(db: Session, enquete_id: int, quota_id: int) -> QuotaEnquete:
+    quota = db.query(QuotaEnquete).filter_by(id=quota_id, enquete_id=enquete_id).first()
+    if not quota:
+        raise HTTPException(status_code=404, detail="Quota introuvable")
+    return quota
+
+
+def _valider(db: Session, moi: Membre, definition: dict) -> dict:
+    try:
+        return valider(
+            definition, _variables(db, moi.enquete_id), moi.enquete.fuseau_horaire
+        )
+    except ConditionInvalide as erreur:
+        raise HTTPException(status_code=422, detail=str(erreur))
+
+
+def creer(db: Session, moi: Membre, description: str, definition: dict) -> QuotaEnquete:
+    verifier_modifiable(moi.enquete)
+    quota = QuotaEnquete(
+        enquete_id=moi.enquete_id, description=sans_caracteres_nuls(description),
+        definition=_valider(db, moi, definition),
+    )
+    db.add(quota)
+    db.flush()
+    return quota
+
+
+def modifier(db: Session, moi: Membre, quota_id: int, changements: dict) -> QuotaEnquete:
+    """changements : description, definition, est_actif."""
+    verifier_modifiable(moi.enquete)
+    quota = _lire(db, moi.enquete_id, quota_id)
+    concernes = {
+        o.membre_id for o in db.query(ObjectifQuota.membre_id).filter_by(quota_id=quota.id)
+    }
+    if not concernes <= _places_sous(_membres(db, moi.enquete_id), moi):
+        raise HTTPException(
+            status_code=403,
+            detail="Ce quota a des objectifs pour des personnes qui ne sont pas placées "
+                   "sous vous.",
+        )
+    if changements.get("description") is not None:
+        quota.description = sans_caracteres_nuls(changements["description"])
+    if changements.get("definition") is not None:
+        quota.definition = _valider(db, moi, changements["definition"])
+    if changements.get("est_actif") is not None:
+        quota.est_actif = changements["est_actif"]
+    db.flush()
+    return quota
+
+
+def fixer_objectif(db: Session, moi: Membre, quota_id: int, membre_id: int, cible: int):
+    verifier_modifiable(moi.enquete)
+    quota = _lire(db, moi.enquete_id, quota_id)
+    membres = _membres(db, moi.enquete_id)
+    membre = next((m for m in membres if m.id == membre_id), None)
+    if not membre or membre_id not in _places_sous(membres, moi):
+        if membre_id == moi.id:
+            raise HTTPException(
+                status_code=403, detail="Votre objectif est fixé par une personne placée au-dessus."
+            )
+        raise HTTPException(status_code=404, detail="Membre introuvable")
+
+    objectif = db.query(ObjectifQuota).filter_by(quota_id=quota.id, membre_id=membre_id).first()
+    if not objectif:
+        if membre.retire_le is not None:
+            raise HTTPException(status_code=409, detail="Ce membre est retiré.")
+        objectif = ObjectifQuota(
+            enquete_id=moi.enquete_id, quota_id=quota.id, membre_id=membre_id
+        )
+        db.add(objectif)
+    objectif.cible = cible
+    db.flush()

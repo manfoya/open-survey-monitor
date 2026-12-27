@@ -47,13 +47,13 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 ### Droits d'un niveau (liste fixe)
 | Droit | Effet |
 |---|---|
-| `collecter` | Peut avoir un code agent, des soumissions et des objectifs de quota |
+| `collecter` | Peut avoir un code agent et des soumissions. Il n'est pas nécessaire pour recevoir un objectif de quota |
 | `voir_details_controles` | Voit la raison d'une validité : contrôles, problèmes acceptés et motifs. Sans lui, on voit seulement la validité |
 | `evaluer_soumissions` | Valide les soumissions `a_evaluer`, rejette les soumissions `a_evaluer` ou `invalide`, des membres placés sous lui |
 | `valider_invalides` | Valide malgré tout une soumission `invalide` d'un membre placé sous lui, avec un motif |
 | `rejeter_valides` | Rejette une soumission d'un membre placé sous lui dont tous les contrôles sont bons |
 | `gerer_membres` | Ajoute et modifie des membres |
-| `gerer_quotas` | Crée les quotas et fixe les objectifs |
+| `gerer_quotas` | Crée les quotas et fixe les objectifs des personnes placées sous soi ; le niveau 1 fixe ceux de tous (section 12) |
 | `gerer_zones` | Crée les zones et les affecte aux personnes placées sous soi ; le niveau 1 peut aussi s'affecter lui-même. Une zone affectée à quelqu'un d'autre n'est modifiée que par son supérieur |
 | `gerer_regles` | Modifie les règles de contrôle et les variables |
 | `envoyer_messages` | Envoie des messages dans l'enquête |
@@ -113,8 +113,8 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `evaluations` | soumission_id, membre_id (qui décide), decision (validee, rejetee), motif, decide_le, problemes (acceptés), reponses_empreinte |
 | `zones` | enquete_id, nom, latitude, longitude, rayon_metres |
 | `affectations` | enquete_id, zone_id, membre_id, date_debut, date_fin, est_active |
-| `quotas` | enquete_id, description, definition, est_actif |
-| `objectifs_quota` | quota_id, membre_id, cible |
+| `quotas` | enquete_id, description, definition (JSONB), est_actif |
+| `objectifs_quota` | enquete_id, quota_id, membre_id, cible |
 | `messages` | enquete_id, expediteur, cible (tous, un niveau ou un membre), titre, contenu |
 | `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, erreur, suppressions_acceptees, suppressions_refusees |
 
@@ -275,3 +275,30 @@ Chaque étape se termine par des tests qui passent et une relecture avant la sui
 - En revenant en arrière sur une migration qui supprime `est_actif`, le mot de passe des comptes inactifs est remplacé par une valeur inutilisable, pour qu'ils restent bloqués.
 - Les données présentes dans le dépôt (`frontend/src/mockdata`) servent uniquement aux tests.
 - Les tests n'utilisent jamais de vraies données d'enquête.
+
+## 12. Quotas
+
+Un quota est un objectif sur toute l'enquête (ex. « 200 femmes interrogées par Koffi »). Il n'y a pas d'objectif par jour ou par semaine. On compte des soumissions, pas des personnes dans un ménage.
+
+### Condition
+- Format de l'interface : des groupes `and` ou `or` de règles `field`, `operator`, `value`. `field` est le `nom_source` d'une variable de l'enquête.
+- Opérateurs : `equals`, `not_equals`, `in_list`, `not_in_list`, `is_null`, `is_not_null` pour tous les types ; `greater_than`, `less_than`, `greater_equal`, `less_equal` pour `nombre`, `date` et `heure` ; `contains`, `begins_with`, `ends_with` pour `texte`.
+- `in_list` et `not_in_list` acceptent une liste ou un texte `"1,2,3"`.
+- `nombre` : 1, "1", "01" et 1.0 sont égaux. Les codes d'une `liste` et d'un `choix_multiple` se comparent aussi comme des nombres.
+- `choix_multiple` : `equals` et `in_list` sont vrais si au moins un choix correspond ; `not_equals` et `not_in_list` si aucun ne correspond.
+- `equals` et `in_list` sont exacts sur le texte (espaces autour ignorés) ; `contains`, `begins_with` et `ends_with` ignorent les majuscules.
+- Réponse absente ou illisible : seul `is_null` est vrai.
+- Les réponses `date` et `heure` sont lues avec le format de la variable ; les valeurs d'une condition s'écrivent `AAAA-MM-JJ` et `HH:MM`. Les heures se comparent à la minute.
+- Refusés à l'enregistrement : variable inconnue, disparue ou répétée, opérateur inconnu ou impossible pour le type, valeur illisible, valeur hors des modalités (seulement si la source en a fourni), groupe vide, plus de 10 groupes imbriqués ou de 200 règles.
+- Si une variable disparaît de la source ensuite, le quota est signalé et le comptage continue. Si elle devient répétée ou change de type, les règles devenues inapplicables sont fausses et le quota est signalé.
+
+### Comptage
+- Seulement les soumissions de validité `valide`, comptées à la demande, sans compteur stocké. Le nombre de soumissions `a_evaluer` qui compteraient est donné à part.
+- L'objectif d'un membre cumule ses soumissions et celles de toutes les personnes placées sous lui, membres retirés compris. Tout membre peut avoir un objectif.
+- Un dépassement est montré tel quel.
+
+### Droits
+- `gerer_quotas` crée un quota et fixe les objectifs des personnes placées sous soi ; le niveau 1 fixe ceux de tous, le sien compris.
+- Un quota n'est modifié ou désactivé que si tous ses objectifs concernent des personnes placées sous soi ; le niveau 1 le peut toujours. Il n'est jamais supprimé.
+- Un membre retiré ne reçoit pas de nouvel objectif. Une cible à 0 est permise.
+- Chacun voit les quotas, avec le comptage des soumissions qu'il peut voir, ses objectifs et ceux de ses équipes. L'admin ne voit rien.
