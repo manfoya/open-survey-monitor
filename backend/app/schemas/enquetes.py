@@ -5,15 +5,10 @@ from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
+from app.core.security import verifier_mot_de_passe
 from app.models.enquetes import FUSEAU_PAR_DEFAUT, Droit, StatutEnquete, TypeSource
 
 Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
-
-def _mot_de_passe_non_vide(valeur):
-    if valeur is not None and not valeur.strip():
-        raise ValueError("Le mot de passe ne peut pas être vide.")
-    return valeur
 
 
 def _fuseau_connu(valeur):
@@ -27,14 +22,16 @@ class CompteCreate(BaseModel):
     password: str
     est_admin: bool = False
 
-    _password = field_validator("password")(_mot_de_passe_non_vide)
+    _password = field_validator("password")(verifier_mot_de_passe)
 
 
 class CompteUpdate(BaseModel):
     est_actif: Optional[bool] = None
     password: Optional[str] = None
 
-    _password = field_validator("password")(_mot_de_passe_non_vide)
+    @field_validator("password")
+    def _password(cls, valeur):
+        return valeur if valeur is None else verifier_mot_de_passe(valeur)
 
 
 class CompteOut(BaseModel):

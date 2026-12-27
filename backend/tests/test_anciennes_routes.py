@@ -49,7 +49,7 @@ def test_old_user_routes_hide_accounts_without_role(db, directeur):
         assert admin.username not in client.get(route, headers=headers).text
     url = f"/api/v1/users/{admin.id}"
     assert client.get(url, headers=headers).status_code == 404
-    assert client.put(url, headers=headers, json={"password": "autre"}).status_code == 404
+    assert client.put(url, headers=headers, json={"password": "Autre-mot-de-passe-1"}).status_code == 404
     assert client.delete(url, headers=headers).status_code == 404
 
 

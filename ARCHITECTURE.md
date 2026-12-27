@@ -34,6 +34,9 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 - Un compte admin ne peut jamais être membre d'une enquête.
 - Une personne qui a les deux fonctions a deux comptes, avec deux identifiants. Elle se déconnecte de l'un pour utiliser l'autre.
 
+### Mots de passe et jetons
+- Un mot de passe fait 8 caractères minimum et 72 octets maximum, partout où on en crée un.
+
 ### Niveaux
 - Chaque enquête définit ses propres niveaux : 2 à 5, avec des noms libres.
 - La position 1 est le responsable principal. C'est lui qui définit les niveaux, ou l'admin depuis son portail.
