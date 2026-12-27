@@ -15,9 +15,10 @@ from app.models.users import User
 from app.schemas.enquetes import (
     CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
-    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut,
+    NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut,
 )
 from app.services import enquetes as regles
+from app.services.variables import enregistrer_variables
 
 router = APIRouter()
 
@@ -189,3 +190,20 @@ def tester_source(enquete_id: int, db: Session = Depends(get_db)):
         return TestSourceOut(ok=False, message="La source ne répond pas.")
     except Exception as erreur:
         return TestSourceOut(ok=False, message=message_sans_source(enquete, erreur))
+
+
+@router.post("/enquetes/{enquete_id}/variables/importer", response_model=ImportOut)
+def importer_variables(enquete_id: int, db: Session = Depends(get_db)):
+    enquete = db.query(Enquete).filter(Enquete.id == enquete_id).first()
+    if not enquete:
+        raise HTTPException(status_code=404, detail="Enquête introuvable")
+    # La source est lue avant de verrouiller l'enquête.
+    try:
+        variables = creer_connecteur(enquete).lister_variables()
+    except Exception as erreur:
+        raise HTTPException(status_code=502, detail=message_sans_source(enquete, erreur))
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    regles.verifier_modifiable(enquete)
+    resume = enregistrer_variables(db, enquete, variables)
+    db.commit()
+    return resume

@@ -2,18 +2,20 @@
 
 from typing import List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps_enquetes import exiger_droit, exiger_responsable, get_membre, get_non_admin
+from app.connecteurs import creer_connecteur, message_sans_source
 from app.core.database import get_db
 from app.models.enquetes import Droit, Enquete, Membre
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
+from app.services import variables as variables_enquete
 
 router = APIRouter()
 
@@ -141,3 +143,33 @@ def retirer_membre(
     cible = regles.lire_subordonne(db, acteur, membre_id)
     regles.retirer_membre(db, acteur.enquete, cible)
     db.commit()
+
+
+responsable_des_regles = exiger_droit(Droit.gerer_regles)
+
+
+@router.get("/{enquete_id}/variables", response_model=List[VariableOut])
+def lister_variables(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    return variables_enquete.lister_variables(db, membre.enquete_id)
+
+
+@router.post("/{enquete_id}/variables/importer", response_model=ImportOut)
+def importer_variables(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    enquete = membre.enquete
+    regles.verifier_modifiable(enquete)
+    try:
+        variables = creer_connecteur(enquete).lister_variables()
+    except Exception as erreur:
+        # Le détail peut concerner la source : il est réservé à l'admin.
+        message_sans_source(enquete, erreur)
+        raise HTTPException(
+            status_code=502,
+            detail="La lecture des variables a échoué. L'administrateur peut tester la source.",
+        )
+    resume = variables_enquete.enregistrer_variables(db, enquete, variables)
+    db.commit()
+    return resume

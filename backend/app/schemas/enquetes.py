@@ -153,3 +153,30 @@ class SourceOut(BaseModel):
 class TestSourceOut(BaseModel):
     ok: bool
     message: Optional[str] = None
+
+
+class ImportOut(BaseModel):
+    importees: int
+    nouvelles: list[str]
+    absentes: list[str]
+
+
+class ModaliteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    valeur: str
+    libelle: str
+
+
+class VariableOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nom_source: str
+    libelle: str
+    type: str
+    fonction: Optional[str]
+    format_date: Optional[str]
+    valeurs_statut: Optional[dict[str, list[str]]]
+    absente_de_la_source: bool
+    modalites: list[ModaliteOut]
