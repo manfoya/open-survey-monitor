@@ -8,11 +8,11 @@ class UserQuota(Base):
     """
     Assignation d'un quota à un utilisateur.
     """
-    __tablename__ = "user_quotas"
+    __tablename__ = "ancien_user_quotas"
     
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    quota_id = Column(Integer, ForeignKey('quotas.id'), nullable=False)
+    quota_id = Column(Integer, ForeignKey('ancien_quotas.id'), nullable=False)
     
     effectif_cible = Column(Integer, nullable=False, default=0)
     effectif_actuel = Column(Integer, nullable=False, default=0)
@@ -35,7 +35,7 @@ class Quota(Base):
     """
     La logique complexe est stockée dans 'definition' (JSON).
     """
-    __tablename__ = "quotas"
+    __tablename__ = "ancien_quotas"
 
     id = Column(Integer, primary_key=True, index=True)
     description = Column(String, nullable=False)

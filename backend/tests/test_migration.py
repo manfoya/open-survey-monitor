@@ -11,7 +11,7 @@ REVISION = "a1f3c9d27b40"
 PRECEDENTE = "684e78f11427"
 NOUVELLES_TABLES = {
     "enquetes", "niveaux", "membres", "variables", "modalites", "soumissions", "synchros",
-    "regles", "controles", "evaluations", "zones", "affectations",
+    "regles", "controles", "evaluations", "zones", "affectations", "quotas", "objectifs_quota",
 }
 
 
@@ -33,9 +33,9 @@ def test_migration_down_and_up(db, database):
     try:
         alembic("downgrade", PRECEDENTE)
 
-        # variables et modalites reprennent leur place : ce sont les anciennes.
+        # variables, modalites, zones et quotas reprennent leur place : ce sont les anciennes.
         restantes = NOUVELLES_TABLES & set(inspect(database).get_table_names())
-        assert restantes == {"variables", "modalites", "zones", "affectations"}
+        assert restantes == {"variables", "modalites", "zones", "affectations", "quotas"}
         assert "slug" in {c["name"] for c in inspect(database).get_columns("variables")}
         with database.connect() as conn:
             comptes = {
