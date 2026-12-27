@@ -28,3 +28,15 @@ def test_null_characters_are_removed_and_counted(db, source):
     assert lignes["s1"].membre_id == agent.id
     variable = db.query(VariableEnquete).filter_by(nom_source="q2").one()
     assert (variable.libelle, variable.modalites[0].libelle) == ("Question", "Oui")
+
+
+def test_lone_surrogates_are_removed_too(db, source):
+    objet = enquete_prete(db)[0]
+    source.lignes = [ligne("s1", q1="a" + chr(0xD800) + "b"), ligne("s2", q1="émoji 😀")]
+
+    synchro = synchroniser(db, objet)
+
+    assert (synchro.etat, synchro.caracteres_nuls) == (EtatSynchro.reussie, 1)
+    lignes = soumissions(db, objet)
+    assert lignes["s1"].reponses["q1"] == "ab"
+    assert lignes["s2"].reponses["q1"] == "émoji 😀"

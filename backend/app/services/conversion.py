@@ -21,10 +21,16 @@ HORODATAGE_ISO = re.compile(
 )
 
 
+INTERDITS = re.compile("[\x00\ud800-\udfff]")
+
+
 def sans_caracteres_nuls(valeur):
-    """PostgreSQL refuse U+0000 : on le retire des textes, à toute profondeur."""
+    """
+    PostgreSQL refuse U+0000 et les demi-caractères Unicode isolés (surrogates) :
+    on les retire des textes, à toute profondeur.
+    """
     if isinstance(valeur, str):
-        return valeur.replace("\x00", "")
+        return INTERDITS.sub("", valeur)
     if isinstance(valeur, dict):
         return {sans_caracteres_nuls(c): sans_caracteres_nuls(v) for c, v in valeur.items()}
     if isinstance(valeur, (list, tuple)):

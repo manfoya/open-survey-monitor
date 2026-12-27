@@ -187,7 +187,7 @@ La synchro se lance par un bouton et de façon planifiée.
 - Une soumission renvoyée deux fois à l'identique est gardée une fois. Avec un contenu différent, c'est un échec : le message donne l'identifiant, jamais les réponses. Une soumission sans identifiant est aussi un échec.
 - Une soumission qui réapparaît n'est plus marquée supprimée.
 - Si une synchro doit marquer supprimées au moins 10 soumissions et plus de 10 % des soumissions présentes, c'est un échec et rien ne change. Le message donne les nombres. Avec `gerer_regles`, on peut relancer en acceptant ce nombre de suppressions, pour cette synchro seulement. Une synchro planifiée n'accepte jamais.
-- PostgreSQL refuse le caractère nul (U+0000) : il est retiré à la lecture, et la synchro compte les soumissions concernées.
+- PostgreSQL refuse le caractère nul (U+0000) et les demi-caractères Unicode isolés : ils sont retirés à la lecture, et la synchro compte les soumissions concernées.
 - La synchro compte les lignes à statut non déclaré, à code agent inconnu, à date ou GPS illisible.
 
 ## 8. Contrôles qualité
