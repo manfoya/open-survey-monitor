@@ -18,6 +18,7 @@ from app.schemas.enquetes import (
     NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut, SynchroOut,
 )
 from app.services import enquetes as regles
+from app.services.soumissions import reconvertir
 from app.services.synchro import dernieres_synchros
 from app.services.variables import enregistrer_variables
 
@@ -105,7 +106,9 @@ def modifier_enquete(enquete_id: int, donnees: EnqueteUpdate, db: Session = Depe
     if donnees.nom is not None or donnees.fuseau_horaire is not None:
         regles.verifier_modifiable(enquete)
         enquete.nom = donnees.nom or enquete.nom
-        enquete.fuseau_horaire = donnees.fuseau_horaire or enquete.fuseau_horaire
+        if donnees.fuseau_horaire and donnees.fuseau_horaire != enquete.fuseau_horaire:
+            enquete.fuseau_horaire = donnees.fuseau_horaire
+            reconvertir(db, enquete)
     if donnees.statut is not None:
         regles.changer_statut(db, enquete, donnees.statut)
     db.commit()
