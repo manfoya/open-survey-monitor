@@ -29,6 +29,9 @@ os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
 @pytest.fixture(scope="session")
 def database():
     """Recrée le schéma de la base de test à partir des migrations."""
+    # Tous les modèles, pour qu'un fichier de test puisse être lancé seul.
+    import app.main  # noqa: F401
+
     engine = create_engine(TEST_DATABASE_URL)
     with engine.begin() as conn:
         conn.execute(text("DROP SCHEMA public CASCADE"))
