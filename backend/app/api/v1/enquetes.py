@@ -12,10 +12,11 @@ from app.models.enquetes import Droit, Enquete, Membre
 from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
-    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, VariablesImportantes, MembreCreate, MembreOut, MembreUpdate, MoiOut,
+    EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, VariablesImportantes, CodesRecus, ValeursRecues, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate,
 )
 from app.services import enquetes as regles
+from app.services import valeurs_recues
 from app.services import variables as variables_enquete
 from app.services.soumissions import reconvertir
 from app.services.synchro import demander, dernieres_synchros
@@ -217,6 +218,20 @@ def choisir_variables_importantes(
     variables = variables_enquete.choisir_importantes(db, membre.enquete, donnees.variables)
     db.commit()
     return variables
+
+
+@router.get("/{enquete_id}/valeurs-recues/agent", response_model=CodesRecus)
+def lister_codes_recus(
+    membre: Membre = Depends(exiger_droit(Droit.gerer_membres)), db: Session = Depends(get_db)
+):
+    return valeurs_recues.codes_agent(db, membre)
+
+
+@router.get("/{enquete_id}/valeurs-recues/statut", response_model=ValeursRecues)
+def lister_valeurs_statut_recues(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    return valeurs_recues.valeurs_statut(db, membre.enquete_id)
 
 
 @router.post("/{enquete_id}/synchros", response_model=SynchroOut, status_code=201)

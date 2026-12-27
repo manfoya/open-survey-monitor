@@ -212,6 +212,28 @@ class VariablesImportantes(BaseModel):
     variables: list[Annotated[int, Field(ge=1, le=2**31 - 1)]]
 
 
+class ValeurRecue(BaseModel):
+    valeur: str
+    fiches: int
+
+
+class CodeRecu(ValeurRecue):
+    # Vrai si aucun membre ne détient ce code.
+    libre: bool
+
+
+class ValeursRecues(BaseModel):
+    # Celle qui porte la fonction, ou rien.
+    variable: Optional[str]
+    valeurs: list[ValeurRecue]
+    # Vrai s'il y en a plus que la liste n'en montre.
+    coupee: bool
+
+
+class CodesRecus(ValeursRecues):
+    valeurs: list[CodeRecu]
+
+
 class SynchroOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
