@@ -4,21 +4,25 @@ Remplit une base VIDE avec une enquête fictive proche des maquettes, pour essay
 l'application. Les mots de passe sont tirés au hasard et affichés une seule fois.
 
     python -m app.demo
+    python -m app.demo --recommencer    (DEMO=1 seulement) vide la base puis la remplit
 
 La source est fictive : son adresse n'existe pas, aucune synchro n'est planifiée ni en
 attente, et une synchro lancée à la main échoue sans toucher aux fiches.
 """
 
+import argparse
 import random
 import secrets
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import main as _application  # noqa: F401  (charge tous les modèles)
 from app.connecteurs import REGISTRE, Connecteur, SoumissionSource, VariableSource
-from app.core.database import SessionLocal
+from app.core.database import Base, SessionLocal
+from app.core.demo import base_reservee, demo_active
 from app.core.secret_source import chiffrer
 from app.core.security import get_password_hash
 from app.models.controles import AffectationZone, Decision, Regle, ZoneEnquete
@@ -39,10 +43,10 @@ FUSEAU = "Africa/Porto-Novo"
 # Un compte par situation : leurs mots de passe sont affichés.
 AFFICHES = {
     "admin": "Administrateur",
-    "paul.d": "Directeur",
-    "sena.h": "Superviseur",
-    "judith": "Chef d'équipe",
-    "koffi.a": "Enquêteur",
+    "adjovi": "Directrice",
+    "armand": "Superviseur",
+    "carine": "Contrôleuse",
+    "codjo": "Agent",
 }
 
 NIVEAUX = [
@@ -52,24 +56,25 @@ NIVEAUX = [
         "rejeter_valides", "gerer_membres", "gerer_quotas", "gerer_zones",
         "envoyer_messages", "exporter_fiches",
     ]),
-    ("Chef d'équipe", [
+    ("Contrôleur", [
         "voir_details_controles", "evaluer_soumissions", "gerer_membres", "gerer_quotas",
         "gerer_zones", "envoyer_messages",
     ]),
-    ("Enquêteur", ["collecter"]),
+    ("Agent", ["collecter"]),
 ]
 
 # identifiant: (position, chef, code agent)
 EQUIPE = {
-    "paul.d": (1, None, None),
-    "sena.h": (2, "paul.d", None),
-    "judith": (3, "sena.h", None),
-    "moussa.c": (3, "sena.h", None),
-    "koffi.a": (4, "judith", "001"),
-    "awa.s": (4, "judith", "002"),
-    "rachid.b": (4, "judith", "003"),
+    "adjovi": (1, None, None),
+    "armand": (2, "adjovi", None),
+    "carine": (3, "armand", None),
+    "moussa.c": (3, "armand", None),
+    "codjo": (4, "carine", "001"),
+    "aicha": (4, "carine", "002"),
+    "rachid.b": (4, "moussa.c", "003"),
     "mariam.k": (4, "moussa.c", "004"),
     "sena.d": (4, "moussa.c", "005"),
+    "awa.s": (4, "moussa.c", "006"),
 }
 
 VARIABLES = [
@@ -97,7 +102,13 @@ FONCTIONS = {
 IMPORTANTES = ["COMMUNE", "SEXE", "AGE", "TAILLE"]
 
 # Zone de chaque équipe : (nom, latitude, longitude)
-ZONES = {"judith": ("Cadjèhoun", 6.3600, 2.3900), "moussa.c": ("Akpakpa", 6.3650, 2.4600)}
+ZONES = {"carine": ("Cadjèhoun", 6.3600, 2.3900), "moussa.c": ("Akpakpa", 6.3650, 2.4600)}
+RAYON_METRES = 800
+METRES_PAR_DEGRE = 111_195  # de latitude
+
+# La fiche qui raconte la démonstration : 3 minutes, à 400 m du bord de la zone de Codjo.
+# Placée le dernier jour rempli, elle reste invalide et sans décision.
+FICHE_DE_CODJO = "demo-codjo"
 
 REGLES = {
     "duree_minimale": {"minutes": 15},
@@ -135,25 +146,46 @@ def _source(lignes: list):
 
 
 def _jours(aujourdhui):
-    """Les jours ouvrés (hors dimanche) des sept jours passés."""
-    jours = [aujourdhui - timedelta(days=n) for n in range(7, 0, -1)]
+    """Les jours ouvrés (hors dimanche) des sept jours passés, et le jour même."""
+    jours = [aujourdhui - timedelta(days=n) for n in range(7, -1, -1)]
     return [jour for jour in jours if jour.isoweekday() != 7]
+
+
+def _debut(jour, rang: int, minute: int, dernier: bool) -> datetime:
+    if not dernier:
+        return datetime.combine(jour, time(8 + 2 * rang, minute))
+    # Le jour même, tout est fini à 11 h : la base est remplie la nuit, et un visiteur du
+    # matin verrait sinon les fiches de l'après-midi.
+    return datetime.combine(jour, time(8)) + timedelta(minutes=45 * rang + minute % 10)
+
+
+def _fiche_de_codjo(jour) -> SoumissionSource:
+    _, chef, code = EQUIPE["codjo"]
+    _, latitude, longitude = ZONES[chef]
+    return SoumissionSource(FICHE_DE_CODJO, {
+        "AGENT": code, "DATE": jour.isoformat(), "DEBUT": "1057", "FIN": "1100",
+        "LATITUDE": round(latitude + (RAYON_METRES + 400) / METRES_PAR_DEGRE, 6),
+        "LONGITUDE": longitude,
+        "ETAT": "1", "COMMUNE": "1", "SEXE": "2", "AGE": 34, "TAILLE": 5, "BIENS": ["A", "B"],
+    })
 
 
 def _fiches(aujourdhui) -> list:
     hasard = random.Random(2026)
     lignes, numero = [], 0
     agents = [(nom, chef, code) for nom, (position, chef, code) in EQUIPE.items() if code]
-    for jour in _jours(aujourdhui):
+    jours = _jours(aujourdhui)
+    for jour in jours:
+        dernier = jour == jours[-1]
         for _, chef, code in agents:
             precedente = None
             for rang in range(hasard.randint(2, 4)):
                 cas = CAS[numero % len(CAS)]
                 numero += 1
                 _, latitude, longitude = ZONES[chef]
-                debut = datetime.combine(jour, time(8 + 2 * rang, hasard.randint(0, 50)))
-                duree = 6 if cas == "courte" else hasard.randint(20, 45)
-                if cas == "tard":
+                debut = _debut(jour, rang, hasard.randint(0, 50), dernier)
+                duree = 6 if cas == "courte" else hasard.randint(20, 30 if dernier else 45)
+                if cas == "tard" and not dernier:
                     debut = debut.replace(hour=19, minute=20)
                 reponses = {
                     "AGENT": code,
@@ -177,6 +209,7 @@ def _fiches(aujourdhui) -> list:
                     reponses = dict(precedente)
                 precedente = reponses
                 lignes.append(SoumissionSource(f"demo-{numero:04d}", reponses))
+    lignes.append(_fiche_de_codjo(jours[-1]))
     return lignes
 
 
@@ -247,6 +280,7 @@ def _decider(db: Session, membre: Membre, validite: Validite, decision: Decision
         db.query(Soumission)
         .filter(
             Soumission.enquete_id == membre.enquete_id, Soumission.validite == validite,
+            Soumission.id_source != FICHE_DE_CODJO,
             Soumission.membre_id.in_([m.id for m in sous]),
         )
         .order_by(Soumission.id).limit(nombre).all()
@@ -258,7 +292,7 @@ def _decider(db: Session, membre: Membre, validite: Validite, decision: Decision
 
 
 def _quotas(db: Session, membres: dict):
-    directeur = membres["paul.d"]
+    directeur = membres["adjovi"]
     for description, champ, valeur, cible in [
         ("Femmes interrogées", "SEXE", "2", 150),
         ("Personnes de 60 ans et plus", "AGE", "60", 40),
@@ -271,13 +305,14 @@ def _quotas(db: Session, membres: dict):
             }],
         })
         quotas_enquetes.fixer_objectif(db, directeur, quota.id, directeur.id, cible)
-        for nom in ["judith", "koffi.a", "awa.s"]:
-            part = cible // 3 if nom == "judith" else cible // 10
+        for nom in ["carine", "codjo", "aicha"]:
+            part = cible // 3 if nom == "carine" else cible // 10
             quotas_enquetes.fixer_objectif(db, directeur, quota.id, membres[nom].id, part)
 
 
-def remplir(db: Session) -> dict:
+def remplir(db: Session, aujourdhui=None) -> dict:
     """Renvoie {identifiant: mot de passe}. Refuse une base qui contient déjà des données."""
+    aujourdhui = aujourdhui or datetime.now(ZoneInfo(FUSEAU)).date()
     if db.query(User.id).first() or db.query(Enquete.id).first():
         raise BaseNonVide(
             "La base contient déjà des données : la démonstration ne remplit qu'une base vide."
@@ -299,7 +334,7 @@ def remplir(db: Session) -> dict:
     for chef, (nom, latitude, longitude) in ZONES.items():
         zone = ZoneEnquete(
             enquete_id=menages.id, nom=nom, latitude=latitude, longitude=longitude,
-            rayon_metres=800,
+            rayon_metres=RAYON_METRES,
         )
         db.add(zone)
         db.flush()
@@ -322,36 +357,61 @@ def remplir(db: Session) -> dict:
         [("Responsable", TOUS_LES_DROITS), ("Enquêteur", ["collecter"])],
         StatutEnquete.terminee,
     )
-    responsable = _membre(db, marches, comptes["paul.d"], 1)
+    responsable = _membre(db, marches, comptes["adjovi"], 1)
     _membre(db, marches, comptes["mariam.k"], 2, responsable, "001")
 
-    aujourdhui = datetime.now(ZoneInfo(FUSEAU)).date()
     _synchroniser(db, menages, _fiches(aujourdhui))
 
-    sous_judith = [membres[n] for n in ["koffi.a", "awa.s", "rachid.b"]]
-    _decider(db, membres["judith"], Validite.a_evaluer, Decision.validee,
-             "Vérifié avec l'agent.", sous_judith, 2)
-    _decider(db, membres["judith"], Validite.a_evaluer, Decision.rejetee,
-             "Entretien à refaire.", sous_judith, 1)
-    _decider(db, membres["sena.h"], Validite.invalide, Decision.validee,
-             "Durée courte justifiée.", sous_judith, 1)
+    agents = [m for nom, m in membres.items() if EQUIPE[nom][2]]
+    sous_carine = [membres["codjo"], membres["aicha"]]
+    _decider(db, membres["carine"], Validite.a_evaluer, Decision.validee,
+             "Vérifié avec l'agent.", sous_carine, 1)
+    _decider(db, membres["carine"], Validite.a_evaluer, Decision.rejetee,
+             "Entretien à refaire.", sous_carine, 1)
+    _decider(db, membres["armand"], Validite.invalide, Decision.validee,
+             "Durée courte justifiée.", agents, 1)
     _quotas(db, membres)
     messages_enquetes.envoyer(
-        db, membres["paul.d"], CibleMessage.tous, "Bienvenue",
+        db, membres["adjovi"], CibleMessage.tous, "Bienvenue",
         "Pensez à synchroniser vos tablettes chaque soir.",
     )
     messages_enquetes.envoyer(
-        db, membres["judith"], CibleMessage.membre, "Fiches courtes",
-        "Koffi, vérifie la durée de tes entretiens.", membre_id=membres["koffi.a"].id,
+        db, membres["carine"], CibleMessage.membre, "Fiches courtes",
+        "Codjo, vérifie la durée de tes entretiens.", membre_id=membres["codjo"].id,
     )
     db.commit()
     return mots_de_passe
 
 
-def main():
+def vider(db: Session):
+    """
+    Toutes les tables de l'application. Les identifiants repartent de 1, et les mots de
+    passe changent : les sessions ouvertes sont fermées.
+    """
+    tables = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    # Plutôt échouer, et le dire, que d'attendre toute la nuit une requête bloquée.
+    db.execute(text("SET LOCAL lock_timeout = '30s'"))
+    db.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
+def recommencer(db: Session):
+    """Relancée après un échec, elle repart d'une base vide : elle suffit à réparer."""
+    vider(db)
+    remplir(db)
+
+
+def main(arguments=None):
+    analyse = argparse.ArgumentParser(prog="python -m app.demo")
+    analyse.add_argument(
+        "--recommencer", action="store_true",
+        help="vide la base puis la remplit à nouveau (DEMO=1 seulement)",
+    )
+    choix = analyse.parse_args(arguments)
     # Même vide, une base qui n'est pas réservée à la démonstration n'est pas remplie.
-    if not (SessionLocal.kw["bind"].url.database or "").endswith("_demo"):
+    if not base_reservee():
         raise SystemExit("Le nom de la base de DATABASE_URL doit finir par _demo.")
+    if choix.recommencer:
+        return _recommencer()
     with SessionLocal() as db:
         try:
             mots_de_passe = remplir(db)
@@ -360,6 +420,22 @@ def main():
     print("Démonstration prête. Notez ces mots de passe, ils ne seront plus affichés.\n")
     for identifiant, role in AFFICHES.items():
         print(f"  {role:<15} {identifiant:<10} {mots_de_passe[identifiant]}")
+
+
+def _recommencer():
+    if not demo_active():
+        raise SystemExit("--recommencer efface la base : il faut DEMO=1.")
+    try:
+        with SessionLocal() as db:
+            recommencer(db)
+    except Exception as erreur:
+        # Un code d'erreur et un message sur la sortie d'erreur : le cron le signale.
+        raise SystemExit(
+            f"La remise à zéro de la démonstration a échoué : {type(erreur).__name__}, "
+            f"{str(erreur).splitlines()[0] if str(erreur) else 'sans détail'}\n"
+            "La base peut être incomplète. Relancez la même commande."
+        )
+    print("Démonstration remise à zéro.")
 
 
 if __name__ == "__main__":
