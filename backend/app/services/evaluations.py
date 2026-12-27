@@ -1,0 +1,168 @@
+# backend/app/services/evaluations.py
+"""Consultation des soumissions selon la hiérarchie, et décisions humaines."""
+
+from fastapi import HTTPException
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, selectinload
+
+from app.models.controles import Decision, Evaluation
+from app.models.donnees import Soumission, StatutSoumission, Validite
+from app.models.enquetes import Droit, Membre
+from app.services.controles import (
+    appliquer_validite, empreinte, evaluable, problemes, validite_machine,
+)
+from app.services.enquetes import descendants, verifier_modifiable
+
+
+def a_le_droit(membre: Membre, droit: Droit) -> bool:
+    return membre.niveau.position == 1 or droit.value in membre.niveau.droits
+
+
+def _places_sous(db: Session, moi: Membre) -> set:
+    """Membres placés sous moi, retirés compris."""
+    tous = db.query(Membre).filter(Membre.enquete_id == moi.enquete_id).all()
+    return descendants(tous, moi.id)
+
+
+def _visibles(db: Session, moi: Membre):
+    """
+    Le niveau 1 voit tout, y compris les soumissions sans membre. Les autres voient
+    les leurs et celles des personnes placées sous eux.
+    """
+    requete = db.query(Soumission).filter(Soumission.enquete_id == moi.enquete_id)
+    if moi.niveau.position != 1:
+        requete = requete.filter(Soumission.membre_id.in_(_places_sous(db, moi) | {moi.id}))
+    return requete
+
+
+def _paginer(requete, page: int, taille: int):
+    total = requete.count()
+    elements = (
+        requete.options(selectinload(Soumission.controles))
+        .order_by(Soumission.id).offset((page - 1) * taille).limit(taille).all()
+    )
+    return total, elements
+
+
+def lister(
+    db: Session, moi: Membre, page: int, taille: int,
+    statut=None, validite=None, inclure_supprimees=False,
+):
+    requete = _visibles(db, moi)
+    if statut:
+        requete = requete.filter(Soumission.statut == statut)
+    if validite:
+        requete = requete.filter(Soumission.validite == validite)
+    if not inclure_supprimees:
+        requete = requete.filter(Soumission.supprimee_le.is_(None))
+    return _paginer(requete, page, taille)
+
+
+def a_evaluer(db: Session, moi: Membre, page: int, taille: int):
+    """Celles que je peux voir, sauf les miennes."""
+    requete = _visibles(db, moi).filter(
+        Soumission.validite == Validite.a_evaluer,
+        Soumission.supprimee_le.is_(None),
+        or_(Soumission.membre_id.is_(None), Soumission.membre_id != moi.id),
+    )
+    return _paginer(requete, page, taille)
+
+
+def nombres(db: Session, moi: Membre) -> dict:
+    lignes = (
+        _visibles(db, moi).filter(Soumission.supprimee_le.is_(None))
+        .with_entities(Soumission.statut, Soumission.validite, func.count())
+        .group_by(Soumission.statut, Soumission.validite).all()
+    )
+    totaux = dict.fromkeys(
+        ["valides", "invalides", "a_evaluer", "partielles", "refus", "statuts_vides"], 0
+    )
+    cles = {
+        Validite.valide: "valides", Validite.invalide: "invalides",
+        Validite.a_evaluer: "a_evaluer",
+    }
+    for statut, validite, nombre in lignes:
+        if statut == StatutSoumission.complet:
+            totaux[cles[validite]] += nombre
+        elif statut == StatutSoumission.partiel:
+            totaux["partielles"] += nombre
+        elif statut == StatutSoumission.refus:
+            totaux["refus"] += nombre
+        else:
+            totaux["statuts_vides"] += nombre
+    return totaux
+
+
+def lire(db: Session, moi: Membre, soumission_id: int) -> Soumission:
+    soumission = _visibles(db, moi).filter(Soumission.id == soumission_id).first()
+    if not soumission:
+        raise HTTPException(status_code=404, detail="Soumission introuvable")
+    return soumission
+
+
+def decisions(db: Session, soumission_id: int) -> list:
+    return (
+        db.query(Evaluation).filter(Evaluation.soumission_id == soumission_id)
+        .order_by(Evaluation.id).all()
+    )
+
+
+def decider(db: Session, moi: Membre, soumission_id: int, decision: Decision, motif: str = None):
+    """L'appelant doit avoir verrouillé l'enquête."""
+    verifier_modifiable(moi.enquete)
+    soumission = lire(db, moi, soumission_id)
+    if soumission.membre_id == moi.id:
+        raise HTTPException(status_code=403, detail="Personne n'évalue ses propres soumissions.")
+    if not evaluable(soumission):
+        raise HTTPException(
+            status_code=409, detail="Seule une soumission complète et présente s'évalue."
+        )
+
+    resultats = {c.type_regle: c.resultat for c in soumission.controles}
+    machine = validite_machine(resultats)
+    precedentes = decisions(db, soumission.id)
+    precedente = precedentes[-1] if precedentes else None
+
+    if precedente and not (
+        moi.niveau.position == 1
+        or precedente.membre_id == moi.id
+        or precedente.membre_id in _places_sous(db, moi)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Seuls l'auteur de la décision ou une personne placée au-dessus la remplacent.",
+        )
+
+    if decision == Decision.validee:
+        if machine == Validite.invalide:
+            droits = [Droit.valider_invalides]
+        elif machine == Validite.a_evaluer:
+            droits = [Droit.evaluer_soumissions]
+        elif precedente:
+            droits = [Droit.evaluer_soumissions, Droit.rejeter_valides]
+        else:
+            raise HTTPException(status_code=409, detail="Cette soumission est déjà valide.")
+        motif_exige = machine == Validite.invalide
+    else:
+        droits = [
+            Droit.rejeter_valides if machine == Validite.valide else Droit.evaluer_soumissions
+        ]
+        motif_exige = True
+
+    if not any(a_le_droit(moi, droit) for droit in droits):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Droit requis : {' ou '.join(d.value for d in droits)}.",
+        )
+    if not motif and (motif_exige or precedente):
+        raise HTTPException(status_code=400, detail="Un motif est obligatoire.")
+
+    evaluation = Evaluation(
+        soumission_id=soumission.id, membre_id=moi.id, decision=decision, motif=motif,
+        problemes=sorted(list(p) for p in problemes(resultats)),
+        reponses_empreinte=empreinte(soumission.reponses),
+    )
+    db.add(evaluation)
+    appliquer_validite(soumission, resultats, evaluation)
+    db.flush()
+    return soumission

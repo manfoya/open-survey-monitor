@@ -1,0 +1,77 @@
+# backend/app/schemas/soumissions.py
+
+from datetime import date, datetime
+from typing import Annotated, Any, Optional
+
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from app.models.controles import Decision, Resultat
+from app.models.donnees import StatutSoumission, Validite
+
+
+class ControleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    type_regle: str
+    resultat: Resultat
+    valeur: Optional[dict[str, Any]]
+
+
+class SoumissionBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    id_source: str
+    membre_id: Optional[int]
+    code_agent: Optional[str]
+    statut: Optional[StatutSoumission]
+    validite: Optional[Validite]
+    reponses_changees_depuis_rejet: bool
+    debut: Optional[datetime]
+    fin: Optional[datetime]
+    date_entretien: Optional[date]
+    latitude: Optional[float]
+    longitude: Optional[float]
+    reponses: dict[str, Any]
+    supprimee_le: Optional[datetime]
+
+
+class SoumissionOut(SoumissionBase):
+    # Vide sans le droit voir_details_controles.
+    controles: Optional[list[ControleOut]] = None
+
+
+class DecisionOut(BaseModel):
+    id: int
+    membre_id: int
+    username: str
+    decision: Decision
+    decide_le: datetime
+    # Vides sans le droit voir_details_controles.
+    motif: Optional[str] = None
+    problemes: Optional[list[list[str]]] = None
+
+
+class SoumissionDetail(SoumissionOut):
+    decisions: list[DecisionOut]
+
+
+class PageSoumissions(BaseModel):
+    total: int
+    page: int
+    taille: int
+    elements: list[SoumissionOut]
+
+
+class Nombres(BaseModel):
+    valides: int
+    invalides: int
+    a_evaluer: int
+    partielles: int
+    refus: int
+    statuts_vides: int
+
+
+class DecisionIn(BaseModel):
+    decision: Decision
+    motif: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]] = None
