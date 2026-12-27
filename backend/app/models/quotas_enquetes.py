@@ -12,13 +12,20 @@ from app.core.database import Base
 
 class QuotaEnquete(Base):
     __tablename__ = "quotas"
-    __table_args__ = (UniqueConstraint("id", "enquete_id", name="uq_quotas_id_enquete"),)
+    __table_args__ = (
+        UniqueConstraint("id", "enquete_id", name="uq_quotas_id_enquete"),
+        ForeignKeyConstraint(
+            ["createur_id", "enquete_id"], ["membres.id", "membres.enquete_id"],
+            name="fk_quotas_createur_enquete",
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     enquete_id = Column(Integer, ForeignKey("enquetes.id"), nullable=False)
     description = Column(String, nullable=False)
     definition = Column(JSONB, nullable=False)
     est_actif = Column(Boolean, nullable=False, default=True, server_default="true")
+    createur_id = Column(Integer, nullable=True)
 
 
 class ObjectifQuota(Base):

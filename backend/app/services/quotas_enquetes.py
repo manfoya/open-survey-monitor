@@ -88,7 +88,7 @@ def lister(db: Session, moi: Membre, quota_id: int = None) -> list:
         resultats.append({
             "id": quota.id, "description": quota.description,
             "definition": quota.definition, "est_actif": quota.est_actif,
-            "signalements": signalements,
+            "createur_id": quota.createur_id, "signalements": signalements,
             "realises": _total(nombres, Validite.valide),
             "a_evaluer": _total(nombres, Validite.a_evaluer),
             "objectifs": [
@@ -134,7 +134,7 @@ def creer(db: Session, moi: Membre, description: str, definition: dict) -> Quota
     verifier_modifiable(moi.enquete)
     quota = QuotaEnquete(
         enquete_id=moi.enquete_id, description=sans_caracteres_nuls(description),
-        definition=_valider(db, moi, definition),
+        definition=_valider(db, moi, definition), createur_id=moi.id,
     )
     db.add(quota)
     db.flush()
@@ -145,10 +145,19 @@ def modifier(db: Session, moi: Membre, quota_id: int, changements: dict) -> Quot
     """changements : description, definition, est_actif."""
     verifier_modifiable(moi.enquete)
     quota = _lire(db, moi.enquete_id, quota_id)
+    membres = _membres(db, moi.enquete_id)
+    if moi.niveau.position != 1 and quota.createur_id not in (
+        descendants(membres, moi.id) | {moi.id}
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Ce quota n'est modifié que par son créateur, une personne placée "
+                   "au-dessus de lui ou le niveau 1.",
+        )
     concernes = {
         o.membre_id for o in db.query(ObjectifQuota.membre_id).filter_by(quota_id=quota.id)
     }
-    if not concernes <= _places_sous(_membres(db, moi.enquete_id), moi):
+    if not concernes <= _places_sous(membres, moi):
         raise HTTPException(
             status_code=403,
             detail="Ce quota a des objectifs pour des personnes qui ne sont pas placées "
