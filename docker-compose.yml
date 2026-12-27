@@ -37,7 +37,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "${BACKEND_PORT:-127.0.0.1:8000}:8000"
     restart: unless-stopped
 
   # Processus de synchro : un seul exemplaire
@@ -69,7 +69,7 @@ services:
       # Seul le serveur Next appelle l'API (nom du service backend).
       API_URL: http://backend:8000/api/v1
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "${FRONTEND_PORT:-127.0.0.1:3000}:3000"
     restart: unless-stopped
     depends_on:
       - backend
