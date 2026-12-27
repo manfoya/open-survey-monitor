@@ -55,9 +55,31 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 
 Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable principal ou l'admin qui coche les droits.
 
+### Responsable principal
+- Une enquête n'a qu'un seul responsable principal actif (non retiré).
+- L'admin le nomme. S'il y en a déjà un, il est remplacé en une seule opération : l'ancien est marqué retiré (jamais effacé) et ses subordonnés directs passent sous le nouveau.
+- Si le nouveau est déjà membre, il est promu et garde ses subordonnés.
+
+### Retrait d'un membre
+- Retirer un membre ne supprime jamais sa ligne : on remplit `retire_le`.
+- Un membre retiré n'a plus accès à l'enquête, ne compte plus pour `multi_enquetes` et ne bloque plus la suppression de son chef.
+- Son code agent reste réservé. S'il revient, la même ligne est réactivée.
+- Un niveau utilisé par un membre, même retiré, ne peut pas être supprimé.
+- On ne retire pas un membre qui a des subordonnés.
+
+### Code agent
+- Un code agent est refusé à un niveau qui n'a pas le droit `collecter`.
+- Ce droit ne peut pas être retiré tant que des membres de ce niveau, même retirés, ont un code.
+
+### Statut d'une enquête
+- Seul l'admin change le statut : `preparation` vers `active`, `active` vers `terminee`, et `terminee` vers `active` (réouverture). Il n'y a pas de retour à `preparation`.
+- Pour activer ou rouvrir une enquête, il faut au moins 2 niveaux et un responsable principal actif.
+- Une enquête terminée est en lecture seule.
+
 ### Participation à plusieurs enquêtes
 - Chaque niveau a une option `multi_enquetes`, y compris celui des enquêteurs. Le responsable principal décide.
-- Une personne ne peut être dans plusieurs enquêtes actives que si l'option est activée pour son niveau dans chacune d'elles.
+- `multi_enquetes` est désactivé par défaut.
+- Une personne ne peut être dans plusieurs enquêtes non terminées que si l'option est activée pour son niveau dans chacune d'elles.
 - Les enquêtes terminées ne comptent pas dans cette vérification.
 
 ### Visibilité
@@ -73,7 +95,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `users` | username, password_hash, est_admin, est_actif |
 | `enquetes` | nom, statut (preparation, active, terminee), fuseau_horaire, type_source, config_source, secret_source (chiffré) |
 | `niveaux` | enquete_id, position, nom, droits, multi_enquetes |
-| `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent |
+| `membres` | user_id, enquete_id, niveau_id, chef_id (vers membres), code_agent, retire_le |
 | `variables` | enquete_id, nom_source, libelle, type, fonction (date, debut, fin, latitude, longitude, agent, statut ou vide) |
 | `modalites` | variable_id, valeur, libelle, ordre |
 | `soumissions` | enquete_id, id_source, membre_id, code_agent, statut, debut, fin, date_entretien, latitude, longitude, reponses (JSONB), supprimee_le |
@@ -92,6 +114,7 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 - `membres` : un compte avec `est_admin` à vrai est refusé.
 - `membres` : (enquete_id, code_agent) unique. Une personne peut donc avoir un code différent dans chaque enquête.
 - `niveaux` : (enquete_id, position) unique.
+- `membres` : un seul membre de niveau 1 non retiré par enquête.
 - `soumissions` : (enquete_id, id_source) unique.
 - `variables` : (enquete_id, nom_source) unique.
 - Les dates avec heure sont stockées avec fuseau (`timestamptz`). Les règles de jour et d'heure utilisent le fuseau de l'enquête.
@@ -185,5 +208,6 @@ Chaque étape se termine par des tests qui passent et une relecture avant la sui
 ## 11. Données existantes
 
 - La nouvelle base démarre vide : aucune donnée de l'ancienne application n'est reprise.
+- En revenant en arrière sur une migration qui supprime `est_actif`, le mot de passe des comptes inactifs est remplacé par une valeur inutilisable, pour qu'ils restent bloqués.
 - Les données présentes dans le dépôt (`frontend/src/mockdata`) servent uniquement aux tests.
 - Les tests n'utilisent jamais de vraies données d'enquête.
