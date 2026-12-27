@@ -299,7 +299,9 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Les cases d'un niveau s'enregistrent à chaque appui. Le droit `exporter_fiches` est visible mais ne se change pas au portail (il se coche dans Réglages, par le responsable principal). Une enquête terminée se lit seulement et peut être rouverte.
 - Le secret d'une source n'est jamais réaffiché : des champs vides le conservent.
 - La liste des comptes (`GET /api/v1/admin/comptes`) donne le nom des enquêtes de chacun (membres non retirés), et rien de leur contenu.
-- Pas encore dans l'interface : le réglage d'une source Kobo, le changement du nom ou du fuseau d'une enquête.
+- Une enquête non terminée se renomme au portail.
+- La fenêtre « Régler la source CSPro » explique chaque champ avec un exemple fictif et renvoie vers la personne qui gère CSWeb.
+- Pas encore dans l'interface : le réglage d'une source Kobo, le changement du fuseau d'une enquête.
 
 ### Fiche d'une soumission
 - Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
