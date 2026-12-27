@@ -6,9 +6,11 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 # imports internes
+from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.security import verify_password, create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES
 from app.models.users import User
+from app.schemas.enquetes import CompteOut
 from app.schemas.token import Token
 
 router = APIRouter()
@@ -47,3 +49,9 @@ def login_for_access_token(
     
     # 4. Réponse
     return {"access_token": access_token, "token_type": "bearer"}
+
+
+@router.get("/moi", response_model=CompteOut)
+def lire_mon_compte(user: User = Depends(get_current_user)):
+    """Qui est connecté, admin ou non."""
+    return user

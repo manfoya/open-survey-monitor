@@ -274,6 +274,15 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - L'interface des enquêtes a un sélecteur d'enquête, visible seulement si la personne en suit plusieurs.
 - Une page n'affiche jamais les données de deux enquêtes à la fois.
 
+### Base de l'interface
+- Style « carnet de terrain » : `docs/maquettes/STYLE.md`. Les polices sont servies par l'application.
+- Le navigateur n'appelle jamais l'API : seul le serveur Next le fait, avec le jeton gardé dans un cookie `httpOnly`.
+- Trois tailles : sous 700 px un menu latéral, jusqu'à 1099 px des onglets sous la barre, au-delà des onglets dans la barre.
+- Un onglet s'affiche selon les droits renvoyés par le serveur, jamais selon le nom d'un niveau : Suivi, Fiches, Carte, Quotas et Messages pour tous ; À évaluer avec `evaluer_soumissions` ; Équipe avec `gerer_membres` ; Réglages avec `gerer_regles` ou `gerer_zones`, et toujours pour le niveau 1. Dans Réglages : contrôles, variables et synchro (`gerer_regles`), zones (`gerer_zones`), niveaux (niveau 1). Dans Messages, le bouton Écrire demande `envoyer_messages`.
+- Cela ne protège rien : le serveur seul autorise. Ouvrir une adresse interdite affiche un refus, sans données.
+- Le sélecteur d'enquête n'apparaît qu'avec plusieurs enquêtes.
+- `GET /api/v1/auth/moi` dit qui est connecté (identifiant, admin ou non).
+
 ### Fiche d'une soumission
 - Avec `gerer_regles`, on choisit une liste ordonnée de variables importantes, affichées en premier sur une fiche (`GET` et `PUT /{enquete_id}/variables-importantes`, le `PUT` remplace la liste). Elle est vide par défaut : aucune réponse n'est alors affichée d'office, et rien n'est choisi à la place du responsable.
 - Une variable absente de la source reste dans la liste, sans être affichée. Une enquête terminée ne permet plus de changer la liste.
@@ -332,7 +341,6 @@ Chaque étape se termine par des tests qui passent et une relecture avant la sui
 
 - La nouvelle base démarre vide : aucune donnée de l'ancienne application n'est reprise.
 - En revenant en arrière sur une migration qui supprime `est_actif`, le mot de passe des comptes inactifs est remplacé par une valeur inutilisable, pour qu'ils restent bloqués.
-- Les données présentes dans le dépôt (`frontend/src/mockdata`) servent uniquement aux tests.
 - Les tests n'utilisent jamais de vraies données d'enquête.
 
 ## 12. Quotas
