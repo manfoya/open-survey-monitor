@@ -4,13 +4,20 @@ from datetime import datetime
 from typing import Annotated, Any, Optional
 from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints,
+    field_validator,
+)
 
 from app.core.security import verifier_mot_de_passe
 from app.models.donnees import EtatSynchro, Fonction, OrigineSynchro, StatutSoumission
 from app.models.enquetes import FUSEAU_PAR_DEFAUT, Droit, StatutEnquete, TypeSource
+from app.services.textes import nouvel_identifiant, texte_libre
 
 Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+# Un nom ou un titre saisi par une personne.
+TexteLibre = Annotated[str, BeforeValidator(texte_libre)]
+NouvelIdentifiant = Annotated[str, AfterValidator(nouvel_identifiant)]
 
 
 def _fuseau_connu(valeur):
@@ -38,7 +45,7 @@ class AjoutIn(BaseModel):
 
 
 class CompteCreate(BaseModel):
-    username: Texte
+    username: NouvelIdentifiant
     password: str
     est_admin: bool = False
     ajout: Optional[AjoutIn] = None
@@ -67,10 +74,12 @@ class CompteOut(BaseModel):
 class CompteAdminOut(CompteOut):
     # Les noms des enquêtes dont le compte est membre, rien de leur contenu.
     enquetes: list[str] = []
+    # Faux dès que le compte a servi.
+    supprimable: bool = False
 
 
 class EnqueteCreate(BaseModel):
-    nom: Texte
+    nom: TexteLibre
     type_source: TypeSource
     fuseau_horaire: str = FUSEAU_PAR_DEFAUT
 
@@ -78,7 +87,7 @@ class EnqueteCreate(BaseModel):
 
 
 class EnqueteUpdate(BaseModel):
-    nom: Optional[Texte] = None
+    nom: Optional[TexteLibre] = None
     fuseau_horaire: Optional[str] = None
     statut: Optional[StatutEnquete] = None
 
@@ -101,14 +110,14 @@ class EnqueteAdminOut(EnqueteOut):
 
 
 class NiveauCreate(BaseModel):
-    nom: Texte
+    nom: TexteLibre
     droits: list[Droit] = []
     multi_enquetes: bool = False
     position: Optional[int] = None
 
 
 class NiveauUpdate(BaseModel):
-    nom: Optional[Texte] = None
+    nom: Optional[TexteLibre] = None
     droits: Optional[list[Droit]] = None
     multi_enquetes: Optional[bool] = None
 
@@ -220,7 +229,7 @@ class VariableOut(BaseModel):
 
 
 class VariableUpdate(BaseModel):
-    libelle: Optional[Texte] = None
+    libelle: Optional[TexteLibre] = None
     fonction: Optional[Fonction] = None
     format_date: Optional[str] = None
     valeurs_statut: Optional[dict[StatutSoumission, list[Texte]]] = None
@@ -320,3 +329,22 @@ class MembreEquipe(BaseModel):
 class Recalcul(BaseModel):
     # Les fiches dont les contrôles sont recalculés par un changement de réglage.
     fiches: int
+
+
+class ActionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    fait_le: datetime
+    acteur: str
+    action: str
+    compte: Optional[str]
+    enquete: Optional[str]
+    detail: Optional[str]
+
+
+class PageHistorique(BaseModel):
+    total: int
+    page: int
+    taille: int
+    elements: list[ActionOut]

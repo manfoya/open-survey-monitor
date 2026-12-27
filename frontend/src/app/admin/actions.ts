@@ -198,3 +198,10 @@ export async function activerCompte(compteId: number, actif: boolean) {
     });
   });
 }
+
+export async function supprimerCompte(compteId: number) {
+  return tenter(async () => {
+    await api(`/admin/comptes/${entier(compteId)}`, { method: "DELETE" });
+    return "/admin/comptes";
+  });
+}

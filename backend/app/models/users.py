@@ -1,7 +1,7 @@
 # backend/app/models/users.py
 
 from sqlalchemy import Boolean, CheckConstraint, Column, Integer, String, ForeignKey, Enum
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, validates
 from app.core.database import Base
 import enum
 
@@ -33,6 +33,9 @@ class User(Base):
     est_admin = Column(Boolean, nullable=False, default=False, server_default="false")
     est_actif = Column(Boolean, nullable=False, default=True, server_default="true")
     
+    # Admin d'avant l'historique : ce qu'il a fait est inconnu.
+    anterieur_historique = Column(Boolean, nullable=False, default=False, server_default="false")
+
     # Code CSPro : C'est le lien crucial avec les données du terrain.
     # Nullable car le Directeur et les superviseurs n'ont pas de tablette pour enquêter.
     cspro_code = Column(String, unique=True, nullable=True, index=True)
@@ -58,6 +61,10 @@ class User(Base):
     # Relation vers les enquêtes réalisées
     # relation vers les enquêtes réalisées
     surveys = relationship("SurveyData", back_populates="user")
+
+    @validates("username")
+    def _en_minuscules(self, cle, valeur):
+        return valeur.lower()
 
     def get_active_zone(self, db_session):
         """

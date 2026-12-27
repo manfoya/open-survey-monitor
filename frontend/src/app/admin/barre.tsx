@@ -8,6 +8,7 @@ import { seDeconnecter } from "@/lib/actions";
 const PAGES = [
   { adresse: "/admin/enquetes", nom: "Enquêtes" },
   { adresse: "/admin/comptes", nom: "Comptes" },
+  { adresse: "/admin/historique", nom: "Historique" },
 ];
 
 /** Blanche, pour ne pas confondre le portail avec une enquête. */

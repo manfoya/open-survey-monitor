@@ -6,7 +6,7 @@ from typing import Annotated, Optional
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
 from app.models.messages_enquetes import CibleMessage
-from app.services.conversion import sans_caracteres_nuls
+from app.services.textes import texte_libre
 
 TITRE_MAX = 200
 CONTENU_MAX = 2000
@@ -19,12 +19,12 @@ class MessageIn(BaseModel):
     niveau_id: Identifiant = None
     membre_id: Identifiant = None
     # Texte brut, affiché tel quel.
-    titre: Annotated[str, StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=TITRE_MAX
-    ), BeforeValidator(sans_caracteres_nuls)]
-    contenu: Annotated[str, StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=CONTENU_MAX
-    ), BeforeValidator(sans_caracteres_nuls)]
+    titre: Annotated[
+        str, StringConstraints(max_length=TITRE_MAX), BeforeValidator(texte_libre)
+    ]
+    contenu: Annotated[
+        str, StringConstraints(max_length=CONTENU_MAX), BeforeValidator(texte_libre)
+    ]
 
     @model_validator(mode="after")
     def une_seule_cible(self):

@@ -233,3 +233,37 @@ test("un compte sans enquête : quoi faire ensuite, puis l'ajout", async ({ page
   await expect(detail).toContainText("Enquête Alpha");
   await expect(detail.getByRole("status")).toHaveCount(0);
 });
+
+test("comptes : règle, confirmation d'un administrateur, suppression et historique", async ({ page }) => {
+  await seConnecter(page, "Admin.Fictif");
+  await page.getByRole("link", { name: "Comptes" }).click();
+  const dialogue = page.getByRole("dialog");
+  const detail = page.getByRole("region", { name: "Détail du compte" });
+
+  await page.getByRole("link", { name: /admin\.fictif/ }).click();
+  await expect(detail).toContainText("C'est votre compte");
+  await expect(detail.getByRole("button", { name: "Désactiver" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+  await expect(dialogue).toContainText("en commençant par une lettre");
+  await dialogue.getByLabel("Identifiant du compte").fill("Admin.Temporaire");
+  await dialogue.getByLabel("Mot de passe").fill(NOUVEAU);
+  await dialogue.getByLabel("Compte administrateur").check();
+  // Sans la confirmation, rien ne part.
+  await dialogue.getByRole("button", { name: "Créer" }).click();
+  await expect(dialogue).toBeVisible();
+  await dialogue.getByLabel(/Je confirme/).check();
+  await dialogue.getByRole("button", { name: "Créer" }).click();
+  await expect(dialogue).toHaveCount(0);
+
+  await expect(detail.getByRole("heading", { name: "admin.temporaire" })).toBeVisible();
+  await detail.getByRole("button", { name: "Supprimer" }).click();
+  await dialogue.getByRole("button", { name: "Oui, supprimer" }).click();
+  await expect(page.getByRole("link", { name: /admin\.temporaire/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Historique" }).click();
+  const historique = page.getByRole("list", { name: "Actions des administrateurs" });
+  await expect(historique).toContainText("Compte supprimé · compte admin.temporaire");
+  await expect(historique).toContainText("Compte administrateur créé");
+  await sansDefilementHorizontal(page);
+});

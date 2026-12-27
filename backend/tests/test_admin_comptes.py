@@ -55,7 +55,7 @@ def test_another_admin_can_be_deactivated(db, moi):
     assert reponse.status_code == 200
 
 
-def test_last_active_admin_cannot_be_deactivated(db, moi):
+def test_last_active_admin_cannot_deactivate_itself(db, moi):
     compte(db, "admin.inactif", est_admin=True, est_actif=False)
 
     reponse = client.patch(f"{URL}/{moi.id}", headers=entetes(moi), json={"est_actif": False})

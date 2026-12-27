@@ -8,6 +8,8 @@ from typing import Optional
 class Token(BaseModel):
     access_token: str
     token_type: str
+    # À renvoyer à la prochaine connexion depuis le même appareil.
+    appareil: str
 
 # Sert à lire les données décryptées à l'intérieur du Token
 class TokenData(BaseModel):

@@ -37,6 +37,16 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 ### Mots de passe et jetons
 - Un mot de passe fait 8 caractères minimum et 72 octets maximum, partout où on en crée un.
 - Changer un mot de passe rend invalides les jetons déjà émis pour ce compte.
+- Essais ratés ralentis par identifiant, existant ou non : au cinquième d'affilée, attente de 2 secondes, doublée ensuite, 60 au plus. Un essai refusé ne l'allonge pas. Un appareil qui a déjà réussi à se connecter à ce compte (jeton `appareil`) a son propre compteur : un inconnu ne le bloque pas.
+
+### Identifiants et textes saisis
+- Identifiant : 3 à 30 caractères, lettres sans accent, chiffres, point, tiret, tiret bas, une lettre en premier. Enregistré en minuscules, comparé sans les majuscules. Les comptes plus anciens restent valables.
+- Noms, titres, messages, motifs : `services/textes.py` refuse un texte sans lettre ni chiffre visible et retire les caractères invisibles aux deux bouts.
+
+### Comptes et historique
+- Un admin ne désactive ni ne supprime son propre compte, ce qui garde toujours un admin actif.
+- Un compte ne se supprime que si aucune ligne de la base ne le désigne. Les admins créés avant l'historique se gardent.
+- `trace_admin` note chaque action d'admin (noms recopiés, jamais de mot de passe ni de valeur de la source). Aucune route ne la modifie.
 
 ### Niveaux
 - Chaque enquête définit ses propres niveaux : 2 à 5, avec des noms libres.
@@ -122,6 +132,8 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 | `messages` | enquete_id, expediteur_id (vers membres), cible (tous, niveau ou membre), cible_id, cible_nom, titre, contenu, envoye_le |
 | `messages_destinataires` | message_id, membre_id, enquete_id |
 | `exports` | enquete_id, membre_id, fait_le, filtres (JSONB), fiches |
+| `trace_admin` | fait_le, acteur_id (vers users), acteur, action, compte, enquete, detail |
+| `essais_connexion` | cle (empreinte), echecs, dernier_le, attendre_jusqu_a |
 | `synchros` | enquete_id, origine, etat (en_attente, en_cours, reussie, echec), demandee_le, debut, fin, lues, ajoutees, modifiees, supprimees, statuts_non_declares, codes_inconnus, dates_illisibles, gps_illisibles, caracteres_nuls, illisibles, fiches_illisibles, erreur, suppressions_acceptees, suppressions_refusees |
 
 ### Contraintes
@@ -296,7 +308,7 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - Une session refusée par l'API (jeton périmé, mot de passe changé, compte désactivé) ramène à la connexion avec un message, et le cookie est effacé (`/deconnexion`, sans effet sur une session encore valable).
 
 ### Portail admin
-- Deux pages, Enquêtes et Comptes, chacune avec une liste et le détail de la ligne choisie.
+- Pages Enquêtes et Comptes, chacune avec une liste et le détail de la ligne choisie, et Historique (50 lignes par page). Créer un administrateur demande une confirmation.
 - L'admin peut placer un compte dans une enquête, à sa création (`ajout` dans `POST /admin/comptes`) ou après (`POST /admin/comptes/{id}/enquetes`) : enquête, niveau (jamais le 1), chef et code agent facultatif. Le compte et l'ajout réussissent ensemble ou pas du tout, avec les règles d'un ajout ordinaire. Une enquête terminée ou sans responsable principal le refuse.
 - L'admin ne donne pas un code détenu par quelqu'un d'autre ni un code qui a des fiches, et le refus est le même dans les deux cas. Pour choisir le chef, `GET /admin/enquetes/{id}/membres` ne donne que l'identifiant et le niveau des membres actifs.
 - `/admin` renvoie vers `/admin/enquetes`.

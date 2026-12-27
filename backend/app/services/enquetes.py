@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.services.comptes import par_identifiant
 from app.models.enquetes import (
     NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
     nom_du_droit,
@@ -222,7 +223,7 @@ def _a_des_codes(db: Session, niveau: Niveau) -> bool:
 
 
 def compte_ajoutable(db: Session, username: str) -> User:
-    user = db.query(User).filter(User.username == username).first()
+    user = par_identifiant(db, username)
     if not user:
         raise HTTPException(
             status_code=400,

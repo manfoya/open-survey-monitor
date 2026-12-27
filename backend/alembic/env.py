@@ -19,6 +19,7 @@ from app.models import donnees
 from app.models import controles
 from app.models import quotas_enquetes
 from app.models import messages_enquetes
+from app.models import admin
 
 
 # this is the Alembic Config object, which provides

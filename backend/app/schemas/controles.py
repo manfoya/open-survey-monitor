@@ -6,7 +6,7 @@ from typing import Annotated, Any, Optional
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models.controles import TypeRegle
-from app.schemas.enquetes import Texte
+from app.schemas.enquetes import TexteLibre
 
 Heure = Annotated[str, StringConstraints(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
 JourSemaine = Annotated[int, Field(ge=1, le=7)]  # 1 = lundi
@@ -83,14 +83,14 @@ Rayon = Annotated[int, Field(ge=1, le=1_000_000)]
 
 
 class ZoneIn(BaseModel):
-    nom: Texte
+    nom: TexteLibre
     latitude: Latitude
     longitude: Longitude
     rayon_metres: Rayon
 
 
 class ZoneUpdate(BaseModel):
-    nom: Optional[Texte] = None
+    nom: Optional[TexteLibre] = None
     latitude: Optional[Latitude] = None
     longitude: Optional[Longitude] = None
     rayon_metres: Optional[Rayon] = None
@@ -100,6 +100,8 @@ class ZoneOut(ZoneIn):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    # Un nom enregistré avant la règle se lit tel quel.
+    nom: str
 
 
 class ZoneListeOut(ZoneOut):

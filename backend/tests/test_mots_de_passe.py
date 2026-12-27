@@ -21,11 +21,11 @@ def codes(db, password, numero):
     cible = compte(db, f"cible{numero}", role=RoleEnum.agent)
     return [
         client.post("/api/v1/admin/comptes", headers=entetes(moi),
-                    json={"username": f"a{numero}", "password": password}).status_code,
+                    json={"username": f"admin{numero}", "password": password}).status_code,
         client.patch(f"/api/v1/admin/comptes/{cible.id}", headers=entetes(moi),
                      json={"password": password}).status_code,
         client.post("/api/v1/users/", headers=entetes(chef),
-                    json={"username": f"b{numero}", "password": password}).status_code,
+                    json={"username": f"ancien{numero}", "password": password}).status_code,
         client.put(f"/api/v1/users/{cible.id}", headers=entetes(chef),
                    json={"password": password}).status_code,
     ]
