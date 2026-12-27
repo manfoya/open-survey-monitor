@@ -130,7 +130,7 @@ def test_one_line_per_visible_sheet_with_every_column(base):
     assert lignes[0] == {
         "id": lignes[0]["id"], "id_source": "s1", "agent": "agent", "code": "007", "zone": "",
         "jour": "2026-01-05", "début": "2026-01-05 09:00:00", "fin": "2026-01-05 09:45:30",
-        "durée": "45.5", "état": "invalide", "problèmes": "gps : echoue",
+        "durée": "45.5", "état": "invalide", "problèmes": "Hors zone",
         "décision": "rejetee", "auteur": "principale", "date": "2026-01-06 10:00:00",
         "motif": "=HYPERLINK(\"http://exemple.invalid\")",
         "Sexe": "Femme", "Code": "007", "Note": "=1+1", "Biens": "Radio, Z; ",

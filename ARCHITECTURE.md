@@ -309,9 +309,17 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - L'ordre du questionnaire est celui du dernier import.
 
 ### Listes des fiches
-- Filtres de la liste, des fiches à évaluer et des nombres par état : `membre_id` (la personne seule, ou avec celles placées sous elle si `avec_equipe`), `du` et `au` (bornes comprises, sur le jour d'entretien sinon le jour du début, dans le fuseau de l'enquête ; une fiche sans jour est alors exclue). Un membre qu'on ne peut pas voir donne 404.
+- Filtres de la liste, des fiches à évaluer et des nombres par état : `membre_id` (la personne seule, ou avec celles placées sous elle si `avec_equipe`), `du` et `au` (bornes comprises, sur le jour d'entretien sinon le jour du début, dans le fuseau de l'enquête ; une fiche sans jour est alors exclue). Un membre qu'on ne peut pas voir donne 404. `sans_membre` ne garde que les fiches sans membre (le niveau 1 seul en voit).
 - Chaque fiche porte `agent` (l'identifiant du compte, vide sans membre) et `zones` : celles qui s'appliquent à l'agent ce jour-là, comme pour le contrôle GPS (les siennes, sinon celles de son chef le plus proche qui en a). Vide sans membre ou sans jour.
 - Les listes ne renvoient pas `reponses` : seul le détail les donne.
+
+### Problèmes en français
+- Avec `voir_details_controles`, chaque fiche porte `problemes` : un titre et une précision en français simple (« Durée trop courte », « 6 minutes, minimum 15. »), composés par le serveur. **Le nom technique d'une règle n'est jamais affiché**, ni dans l'interface ni dans l'export. Sans ce droit, `problemes` est vide.
+- Le détail porte aussi `position` : la distance de la fiche au bord de la zone du jour la plus proche (« À 5,2 km de la zone X. », « Dans la zone X. », « Aucune position reçue. »), même si la règle GPS est inactive.
+- Chaque décision de l'historique porte `libelles`, les noms des problèmes acceptés.
+
+### Page Suivi
+La semaine en cours (fuseau de l'enquête) et les précédentes, jamais les suivantes. Le dimanche n'est affiché que s'il a des fiches. Une case montre les fiches à évaluer de l'agent ce jour-là. Avec `gerer_regles`, la dernière synchro et ses fiches illisibles.
 
 ### Agents par jour
 `GET /{enquete_id}/soumissions/agents-par-jour?du=&au=`, 31 jours au maximum : par membre et par jour (tous les jours de la période, zéros compris), le nombre de fiches non supprimées, quel que soit leur statut, et le nombre à évaluer, avec les totaux par membre, par jour et général.
