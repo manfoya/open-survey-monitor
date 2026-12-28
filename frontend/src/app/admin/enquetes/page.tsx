@@ -24,6 +24,7 @@ import {
   reglerSource,
   renommerEnquete,
   renommerNiveau,
+  supprimerEnquete,
   supprimerNiveau,
 } from "../actions";
 import { estAdmin } from "../admin";
@@ -66,7 +67,17 @@ function NouvelleEnquete() {
   );
 }
 
-function BoutonsDeStatut({ enquete }: { enquete: EnqueteAdmin }) {
+type Disparition = { fiches: number; membres: number };
+
+const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+function BoutonsDeStatut({
+  enquete,
+  disparition,
+}: {
+  enquete: EnqueteAdmin;
+  disparition: Disparition | null;
+}) {
   const passer = (statut: StatutEnquete) => changerStatut.bind(null, enquete.id, statut);
   return (
     <div className="flex flex-wrap gap-3">
@@ -111,6 +122,23 @@ function BoutonsDeStatut({ enquete }: { enquete: EnqueteAdmin }) {
           <p>L&apos;enquête passe en lecture seule pour tout le monde. Elle pourra être rouverte.</p>
         </ActionEnDialogue>
       )}
+      {disparition ? (
+        <ActionEnDialogue
+          key={enquete.id}
+          bouton="Supprimer définitivement"
+          variante="retrait"
+          titre={`Supprimer « ${enquete.nom} » ?`}
+          valider="Supprimer définitivement"
+          action={supprimerEnquete.bind(null, enquete.id)}
+        >
+          <p>
+            Vont disparaître : {nombre(disparition.fiches, "fiche")} et{" "}
+            {nombre(disparition.membres, "membre")} de cette enquête. Les comptes restent.
+          </p>
+          <p className="font-bold">C&apos;est définitif : rien ne permet de revenir en arrière.</p>
+          <Champ libelle="Retapez le nom de l'enquête" name="nom" autoComplete="off" required />
+        </ActionEnDialogue>
+      ) : null}
     </div>
   );
 }
@@ -238,17 +266,18 @@ function BlocResponsable({ enquete, comptes }: { enquete: EnqueteAdmin; comptes:
 
 async function Detail({ enquete }: { enquete: EnqueteAdmin }) {
   const base = `/admin/enquetes/${enquete.id}`;
-  const [niveaux, source, synchros, comptes] = await Promise.all([
+  const [niveaux, source, synchros, comptes, disparition] = await Promise.all([
     api<Niveau[]>(`${base}/niveaux`),
     api<Source>(`${base}/source`),
     api<Synchro[]>(`${base}/synchros`),
     api<CompteAdmin[]>("/admin/comptes"),
+    enquete.statut === "terminee" ? api<Disparition>(`${base}/suppression`) : null,
   ]);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[28px]">{enquete.nom}</h2>
-        <BoutonsDeStatut enquete={enquete} />
+        <BoutonsDeStatut enquete={enquete} disparition={disparition} />
       </div>
       <div className="grid gap-5 tab:grid-cols-2">
         <BlocSource enquete={enquete} source={source} derniere={synchros[0]} />

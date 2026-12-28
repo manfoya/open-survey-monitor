@@ -114,6 +114,23 @@ test("préparer une enquête de bout en bout", async ({ page }) => {
     await expect(detail.getByRole("button", { name: "Renommer", exact: true })).toHaveCount(0);
     await expect(detail.getByRole("checkbox", { name: "Collecter des fiches" })).toBeDisabled();
   });
+
+  await test.step("la supprimer en retapant son nom", async () => {
+    await detail.getByRole("button", { name: "Supprimer définitivement" }).click();
+    // Le responsable remplacé compte aussi : sa ligne disparaît.
+    await expect(dialogue).toContainText("0 fiche et 2 membres");
+    await expect(dialogue).toContainText("C'est définitif");
+    const nom = dialogue.getByLabel("Retapez le nom de l'enquête");
+    await nom.fill("Enquête neuve");
+    await dialogue.getByRole("button", { name: "Supprimer définitivement" }).click();
+    await expect(dialogue.getByRole("alert")).toContainText("n'est pas celui de l'enquête");
+    await nom.fill("Enquête Neuve");
+    await dialogue.getByRole("button", { name: "Supprimer définitivement" }).click();
+    await expect(dialogue).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Enquête Neuve/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "Historique" }).click();
+    await expect(page.getByText("Enquête supprimée")).toBeVisible();
+  });
 });
 
 test("nouveau mot de passe, désactivation et réactivation d'un compte", async ({ page }) => {

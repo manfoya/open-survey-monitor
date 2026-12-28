@@ -104,6 +104,17 @@ class EnqueteUpdate(BaseModel):
     _fuseau = field_validator("fuseau_horaire")(_fuseau_connu)
 
 
+class SuppressionEnqueteOut(BaseModel):
+    """Ce qui disparaîtrait : des nombres seulement."""
+
+    fiches: int
+    membres: int
+
+
+class SuppressionEnqueteIn(BaseModel):
+    nom: str
+
+
 class EnqueteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -15,8 +15,12 @@ from app.models.enquetes import (
     NIVEAUX_MAX, NIVEAUX_MIN, TOUS_LES_DROITS, Droit, Enquete, Membre, Niveau, StatutEnquete,
     nom_du_droit,
 )
-from app.models.controles import AffectationZone
-from app.models.donnees import Soumission
+from app.models.controles import AffectationZone, Controle, Evaluation, Regle, ZoneEnquete
+from app.models.donnees import (
+    EtatSynchro, ExportFiches, ModaliteEnquete, Soumission, Synchro, VariableEnquete,
+)
+from app.models.messages_enquetes import DestinataireMessage, MessageEnquete
+from app.models.quotas_enquetes import ObjectifQuota, QuotaEnquete
 from app.models.users import User
 from app.services.controles import recalculer
 from app.services.soumissions import rattacher
@@ -486,3 +490,49 @@ def retirer_membre(db: Session, enquete: Enquete, membre: Membre):
         raise HTTPException(status_code=409, detail="Ce membre a des subordonnés.")
     membre.retire_le = func.now()
     db.flush()
+
+
+def ce_qui_disparaitrait(db: Session, enquete_id: int) -> dict:
+    def compter(modele):
+        return db.query(modele).filter(modele.enquete_id == enquete_id).count()
+
+    return {"fiches": compter(Soumission), "membres": compter(Membre)}
+
+
+def supprimer_enquete(db: Session, enquete: Enquete, nom: str):
+    """
+    Efface définitivement une enquête terminée et tout ce qui lui appartient, dans la
+    transaction de l'appelant, qui l'a verrouillée : ni réouverture ni synchro ne peut
+    passer entre la vérification et la suppression. Les comptes restent.
+    """
+    if enquete.statut != StatutEnquete.terminee:
+        raise HTTPException(status_code=409, detail="Seule une enquête terminée se supprime.")
+    active = db.query(Synchro.id).filter(
+        Synchro.enquete_id == enquete.id,
+        Synchro.etat.in_([EtatSynchro.en_attente, EtatSynchro.en_cours]),
+    ).first()
+    if active:
+        raise HTTPException(
+            status_code=409, detail="Une synchro est en attente ou en cours. Attendez sa fin."
+        )
+    if nom != enquete.nom:
+        raise HTTPException(status_code=400, detail="Le nom saisi n'est pas celui de l'enquête.")
+
+    # Un export en cours ne doit pas ajouter de trace au nom d'un membre qu'on efface.
+    db.query(Membre.id).filter(Membre.enquete_id == enquete.id).with_for_update().all()
+
+    soumissions = db.query(Soumission.id).filter(Soumission.enquete_id == enquete.id)
+    variables = db.query(VariableEnquete.id).filter(VariableEnquete.enquete_id == enquete.id)
+    for requete in [
+        db.query(Controle).filter(Controle.soumission_id.in_(soumissions)),
+        db.query(Evaluation).filter(Evaluation.soumission_id.in_(soumissions)),
+        db.query(ModaliteEnquete).filter(ModaliteEnquete.variable_id.in_(variables)),
+    ]:
+        requete.delete(synchronize_session=False)
+    # Une table avant celles qu'elle désigne.
+    for modele in [
+        Soumission, VariableEnquete, Regle, AffectationZone, ZoneEnquete, ObjectifQuota,
+        QuotaEnquete, DestinataireMessage, MessageEnquete, ExportFiches, Synchro, Membre, Niveau,
+    ]:
+        db.query(modele).filter(modele.enquete_id == enquete.id).delete(synchronize_session=False)
+    db.query(Enquete).filter(Enquete.id == enquete.id).delete(synchronize_session=False)

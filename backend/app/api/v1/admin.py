@@ -20,7 +20,7 @@ from app.schemas.enquetes import (
     AjoutIn, MembreAdminOut, CompteAdminOut, CompteCreate, CompteOut, CompteUpdate,
     EnqueteAdminOut, EnqueteCreate, EnqueteOut, EnqueteUpdate,
     NiveauCreate, NiveauOut, NiveauUpdate, ResponsableIn, SourceIn, SourceOut, TestSourceOut, ImportOut, SynchroOut,
-    PageHistorique,
+    PageHistorique, SuppressionEnqueteIn, SuppressionEnqueteOut,
 )
 from app.services import comptes as regles_comptes
 from app.services import enquetes as regles
@@ -237,6 +237,23 @@ def modifier_enquete(
             )
     db.commit()
     return _detail(db, enquete)
+
+
+@router.get("/enquetes/{enquete_id}/suppression", response_model=SuppressionEnqueteOut)
+def preparer_suppression(enquete_id: int, db: Session = Depends(get_db)):
+    lire_enquete(enquete_id, db)
+    return regles.ce_qui_disparaitrait(db, enquete_id)
+
+
+@router.post("/enquetes/{enquete_id}/suppression", status_code=204)
+def supprimer_enquete(
+    enquete_id: int, donnees: SuppressionEnqueteIn, db: Session = Depends(get_db),
+    admin: User = Depends(get_admin),
+):
+    enquete = regles.verrouiller_enquete(db, enquete_id)
+    tracer(db, admin, "Enquête supprimée", enquete=enquete)
+    regles.supprimer_enquete(db, enquete, donnees.nom)
+    db.commit()
 
 
 @router.get("/enquetes/{enquete_id}/niveaux", response_model=List[NiveauOut])
