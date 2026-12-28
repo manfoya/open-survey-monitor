@@ -16,7 +16,6 @@ def test_first_user_is_created_from_environment(db, first_user_env):
     assert user.username == first_user_env["username"]
     assert user.est_admin
     assert user.est_actif
-    assert user.role is None
     assert user.password_hash != first_user_env["password"]
     assert verify_password(first_user_env["password"], user.password_hash)
 

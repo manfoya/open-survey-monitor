@@ -8,9 +8,8 @@ from sqlalchemy import text
 
 from app.main import app
 from app.models.enquetes import StatutEnquete
-from app.models.message import Message
 from tests.fabriques import admin, compte, enquete, entetes, membre, niveau, url
-from tests.test_migration import alembic
+from tests.test_migration import AVANT_NETTOYAGE, alembic
 
 client = TestClient(app)
 
@@ -155,16 +154,28 @@ def test_nothing_is_sent_in_a_finished_survey(db, base):
 
 
 def test_old_messages_are_kept_through_the_renaming(db, database):
-    expediteur = compte(db, "ancien.expediteur")
-    db.add(Message(sender_id=expediteur.id, title="Ancien", content="Contenu fictif"))
-    db.commit()
+    expediteur = compte(db, "ancien.expediteur").id
     db.close()
-
+    alembic("downgrade", AVANT_NETTOYAGE)
     try:
+        with database.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO ancien_messages (sender_id, title, content) "
+                    "VALUES (:s, 'Ancien', 'Contenu fictif')"
+                ),
+                {"s": expediteur},
+            )
+
         alembic("downgrade", "d9f1b3a7c260")
         with database.connect() as conn:
             assert conn.execute(text("SELECT title FROM messages")).scalar() == "Ancien"
-    finally:
-        alembic("upgrade", "head")
 
-    assert db.query(Message.title).scalar() == "Ancien"
+        alembic("upgrade", AVANT_NETTOYAGE)
+        with database.connect() as conn:
+            assert conn.execute(text("SELECT title FROM ancien_messages")).scalar() == "Ancien"
+    finally:
+        alembic("upgrade", AVANT_NETTOYAGE)
+        with database.begin() as conn:
+            conn.execute(text("TRUNCATE ancien_messages"))
+        alembic("upgrade", "head")

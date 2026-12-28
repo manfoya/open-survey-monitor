@@ -10,10 +10,7 @@ from sqlalchemy import pool
 from alembic import context
 
 from app.core.database import Base
-from app.models import users, zones, survey, settings
-from app.models import dictionary
-from app.models import quotas
-from app.models import message
+from app.models import users
 from app.models import enquetes
 from app.models import donnees
 from app.models import controles
