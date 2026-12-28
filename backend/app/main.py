@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.deps import get_admin
-from app.api.v1 import auth, admin, enquetes, controles, soumissions, quotas_enquetes, messages_enquetes
+from app.api.v1 import auth, admin, enquetes, controles, soumissions, quotas_enquetes, messages_enquetes, sante
 from app.core.demo import LectureSeule, verifier_base
 
 verifier_base()
@@ -43,6 +43,7 @@ app.add_middleware(
 )
 
 # inclusion des routeurs
+app.include_router(sante.router, prefix="/api/v1", tags=["Surveillance"])
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentification"])
 
 app.include_router(
