@@ -197,7 +197,12 @@ def lire_zones_carte(
     return tableaux.zones_carte(db, membre, du, au)
 
 
-@router.get("/{enquete_id}/soumissions/export.xlsx", response_class=export.FichierEphemere)
+@router.get(
+    "/{enquete_id}/soumissions/export.xlsx",
+    response_class=export.FichierEphemere,
+    # Sans lui, FastAPI le cherche dans la classe de réponse et /openapi.json échoue.
+    status_code=200,
+)
 def exporter_fiches(
     etat: Optional[EtatFiche] = None,
     choix: Filtres = Depends(filtres),
