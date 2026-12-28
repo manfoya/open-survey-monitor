@@ -12,7 +12,7 @@ EMPREINTE = get_password_hash(MOT_DE_PASSE)
 
 
 def compte(db, username, **champs):
-    user = User(username=username, password_hash=EMPREINTE, **champs)
+    user = User(username=username, **{"password_hash": EMPREINTE, **champs})
     db.add(user)
     db.commit()
     return user

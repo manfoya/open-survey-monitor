@@ -11,6 +11,11 @@ class Token(BaseModel):
     # À renvoyer à la prochaine connexion depuis le même appareil.
     appareil: str
 
+# La même session, après un changement de mot de passe.
+class JetonNouveau(BaseModel):
+    access_token: str
+    token_type: str
+
 # Sert à lire les données décryptées à l'intérieur du Token
 class TokenData(BaseModel):
     username: Optional[str] = None

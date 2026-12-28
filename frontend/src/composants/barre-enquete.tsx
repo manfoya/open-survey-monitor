@@ -102,6 +102,9 @@ export function BarreEnquete({ enquete, enquetes, onglets, nom, niveau }: Props)
                     Changer d&apos;enquête
                   </button>
                 ) : null}
+                <Link href="/mon-compte" className="flex min-h-12 items-center underline">
+                  Mon compte
+                </Link>
                 <form action={seDeconnecter}>
                   <button type="submit" data-quitte className="min-h-12 underline">
                     Se déconnecter
@@ -131,6 +134,9 @@ export function BarreEnquete({ enquete, enquetes, onglets, nom, niveau }: Props)
 
         <div className="ml-auto hidden items-center gap-4 text-[15px] tab:flex">
           <span>{nom}</span>
+          <Link href="/mon-compte" className="flex min-h-11 items-center underline">
+            Mon compte
+          </Link>
           <form action={seDeconnecter}>
             <button type="submit" data-quitte className="min-h-11 underline">
               Se déconnecter
