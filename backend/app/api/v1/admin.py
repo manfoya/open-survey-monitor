@@ -25,7 +25,7 @@ from app.schemas.enquetes import (
 from app.services import comptes as regles_comptes
 from app.services import enquetes as regles
 from app.services.soumissions import reconvertir
-from app.services.synchro import dernieres_synchros
+from app.services.synchro import avis, dernieres_synchros
 from app.services.trace import STATUTS, decrire_niveau, tracer
 from app.services.variables import enregistrer_variables
 
@@ -179,7 +179,9 @@ def lire_historique(page: int = Query(1, ge=1, le=10**9), db: Session = Depends(
 
 
 def _detail(db: Session, enquete: Enquete) -> EnqueteAdminOut:
-    sortie = EnqueteAdminOut(**EnqueteOut.model_validate(enquete).model_dump())
+    sortie = EnqueteAdminOut(
+        **EnqueteOut.model_validate(enquete).model_dump(), avis_synchro=avis(db, enquete)
+    )
     membre = regles.responsable(db, enquete.id)
     if membre:
         sortie.responsable = CompteOut.model_validate(membre.user)

@@ -7,6 +7,11 @@ export const ETATS_SYNCHRO: Record<Synchro["etat"], string> = {
   echec: "en échec",
 };
 
+export const AVIS_RETARD = {
+  aucune: "Aucune synchro pour le moment.",
+  retard: "La synchro automatique est en retard.",
+};
+
 export function quand(date: string, fuseau: string) {
   return new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "medium",

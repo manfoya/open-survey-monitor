@@ -3,7 +3,7 @@
 
 import json
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from sqlalchemy import func
@@ -245,6 +245,37 @@ def dernieres_synchros(db: Session, enquete_id: int, limite: int = 50) -> list:
         db.query(Synchro).filter(Synchro.enquete_id == enquete_id)
         .order_by(Synchro.id.desc()).limit(limite).all()
     )
+
+
+def avis(db: Session, enquete: Enquete) -> dict:
+    """
+    echec : la dernière synchro finie a échoué. retard : « aucune » si l'enquête planifiée
+    n'a jamais eu de demande (le processus n'a peut-être jamais démarré), « retard » si
+    aucune synchro n'est finie depuis plus de deux intervalles.
+    """
+    fin = func.coalesce(Synchro.fin, Synchro.demandee_le)
+    derniere = (
+        db.query(Synchro.etat, fin.label("fin"))
+        .filter(
+            Synchro.enquete_id == enquete.id,
+            Synchro.etat.in_([EtatSynchro.reussie, EtatSynchro.echec]),
+        )
+        .order_by(fin.desc(), Synchro.id.desc())
+        .first()
+    )
+    retard = None
+    intervalle = enquete.synchro_intervalle_minutes
+    if enquete.statut == StatutEnquete.active and intervalle:
+        # Sans synchro finie, on compte depuis la première demande.
+        depuis = derniere.fin if derniere else (
+            db.query(func.min(Synchro.demandee_le))
+            .filter(Synchro.enquete_id == enquete.id).scalar()
+        )
+        if depuis is None:
+            retard = "aucune"
+        elif depuis < datetime.now(timezone.utc) - 2 * timedelta(minutes=intervalle):
+            retard = "retard"
+    return {"echec": bool(derniere) and derniere.etat == EtatSynchro.echec, "retard": retard}
 
 
 def planifier(db: Session):
