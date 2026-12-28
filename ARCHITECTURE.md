@@ -148,7 +148,6 @@ Les colonnes ci-dessous sont l'essentiel, pas la liste complète.
 - `regles` : (enquete_id, type) unique. `controles` : (soumission_id, type_regle) unique.
 - `affectations` : la zone et le membre appartiennent à la même enquête.
 - `objectifs_quota` : (quota_id, membre_id) unique ; le quota et le membre appartiennent à la même enquête.
-- Les tables `ancien_variables`, `ancien_modalites`, `ancien_zones`, `ancien_affectations`, `ancien_quotas`, `ancien_user_quotas` et `ancien_messages` servent à l'ancienne application jusqu'à l'étape 7.
 - Les dates avec heure sont stockées avec fuseau (`timestamptz`). Les règles de jour et d'heure utilisent le fuseau de l'enquête.
 
 ### Principes
@@ -296,7 +295,7 @@ Seules les soumissions complètes et non supprimées ont une validité.
 ### Portail de démonstration
 - Mode `DEMO=1`, éteint par défaut, sur une installation à part (`docker-compose.demo.yml`, sans worker). L'API refuse alors de démarrer si le nom de sa base ne finit pas par `_demo`.
 - `GET /api/v1/auth/demo`, publique, dit si le mode est actif. `POST /api/v1/auth/demo` ouvre une session pour un rôle d'une liste fixe (`directeur`, `superviseur`, `controleur`, `agent`), jamais admin ; 404 hors démonstration.
-- Un seul endroit (`core/demo.py`), avant toute route, refuse ce qui n'est pas `GET`, `HEAD` ou `OPTIONS`, la connexion par mot de passe comprise, ainsi que l'export Excel, qui écrit une trace : 403, « Démonstration : rien n'est enregistré. » **Une route `GET` ne doit donc jamais écrire dans la base**, sinon l'ajouter à ce blocage. L'ancien `GET /settings/` écrit, mais il est fermé aux comptes de la démonstration.
+- Un seul endroit (`core/demo.py`), avant toute route, refuse ce qui n'est pas `GET`, `HEAD` ou `OPTIONS`, la connexion par mot de passe comprise, ainsi que l'export Excel, qui écrit une trace : 403, « Démonstration : rien n'est enregistré. » **Une route `GET` ne doit donc jamais écrire dans la base**, sinon l'ajouter à ce blocage.
 - Les boutons de modification restent visibles selon les droits du rôle ; un appui affiche ce message sur la page.
 - La page de connexion propose les quatre rôles à la place du formulaire, et un bandeau est sur toutes les pages. Hors démonstration, rien n'en parle.
 - `python -m app.demo --recommencer` vide la base et la remplit (`DEMO=1` et nom en `_demo` exigés). Les sessions ouvertes sont fermées. Après un échec, la relancer suffit.
@@ -424,6 +423,7 @@ Chaque étape se termine par des tests qui passent et une relecture avant la sui
 ## 11. Données existantes
 
 - La nouvelle base démarre vide : aucune donnée de l'ancienne application n'est reprise.
+- L'ancienne application et ses tables sont supprimées. La migration qui les retire s'arrête, sans rien changer, si l'une d'elles a des lignes (sauf les réglages globaux, remplis d'office) ou si un compte a encore un `role`. Le retour en arrière les recrée vides.
 - En revenant en arrière sur une migration qui supprime `est_actif`, le mot de passe des comptes inactifs est remplacé par une valeur inutilisable, pour qu'ils restent bloqués.
 - Les tests n'utilisent jamais de vraies données d'enquête.
 

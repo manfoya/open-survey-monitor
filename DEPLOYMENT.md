@@ -58,6 +58,10 @@ docker compose up -d --build
 
 Les données restent dans le volume PostgreSQL. `docker compose down -v` les efface.
 
+Une installation qui a servi l'ancienne application : si ses tables ont des lignes, ou si un
+compte a encore un `role`, la migration s'arrête sans rien changer et le journal du
+`backend` dit ce qui reste. Sauvegarder la base avant de les vider.
+
 ## Sans Docker
 
 Prérequis : Python 3.12, Node.js 22, PostgreSQL 15.
