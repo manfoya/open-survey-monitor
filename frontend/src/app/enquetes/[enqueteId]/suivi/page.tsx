@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { Attente } from "@/composants/attente";
-import { classesBouton, TitreDePage } from "@/composants/ui";
+import { AVIS_RETARD } from "@/composants/synchros";
+import { Alerte, classesBouton, TitreDePage } from "@/composants/ui";
 import { api } from "@/lib/api";
 import { contexte } from "@/lib/contexte";
 import { peut } from "@/lib/droits";
@@ -18,27 +19,34 @@ import {
   numero,
   semaine,
 } from "@/lib/format";
-import type { AgentsParJour, Bilan, PageFiches, Synchro } from "@/lib/types";
+import type { AgentsParJour, AvisSynchro, Bilan, PageFiches, Synchro } from "@/lib/types";
 
 /** Une ligne du tableau : un membre, ou les fiches sans agent (niveau 1). */
 type Ligne = { cle: string; nom: string; retire: boolean; bilan: Bilan };
 
 async function DerniereSynchro({ enqueteId, fuseau }: { enqueteId: string; fuseau: string }) {
-  const synchros = await api<Synchro[]>(`/enquetes/${enqueteId}/synchros`);
+  const [synchros, avis] = await Promise.all([
+    api<Synchro[]>(`/enquetes/${enqueteId}/synchros`),
+    api<AvisSynchro>(`/enquetes/${enqueteId}/synchros/avis`),
+  ]);
+  const retard = avis.retard ? <Alerte genre="info">{AVIS_RETARD[avis.retard]}</Alerte> : null;
   const derniere = synchros.find((s) => s.etat === "reussie" || s.etat === "echec");
-  if (!derniere) return <p>Aucune synchro pour le moment.</p>;
+  if (!derniere) return retard ?? <p>{AVIS_RETARD.aucune}</p>;
   const quand = momentLong(derniere.fin ?? derniere.demandee_le, fuseau);
   const illisibles = derniere.illisibles;
   return (
     <div className="space-y-1">
-      <p>
-        {derniere.etat === "echec" ? (
-          <strong className="text-invalide">Dernière synchro en échec, le {quand}.</strong>
-        ) : (
-          `Dernière synchro le ${quand}.`
-        )}
-        {derniere.erreur ? ` ${derniere.erreur}` : null}
-      </p>
+      {retard}
+      {derniere.etat === "echec" ? (
+        <Alerte>
+          <strong>Dernière synchro en échec, le {quand}.</strong>
+          {derniere.erreur ? ` ${derniere.erreur}` : null}
+        </Alerte>
+      ) : (
+        <p>
+          Dernière synchro le {quand}.{derniere.erreur ? ` ${derniere.erreur}` : null}
+        </p>
+      )}
       {illisibles > 0 ? (
         <details>
           <summary className="min-h-11 cursor-pointer py-2">

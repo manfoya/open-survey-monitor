@@ -1,7 +1,7 @@
 # backend/app/schemas/enquetes.py
 
 from datetime import datetime
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any, Literal, Optional
 from zoneinfo import available_timezones
 
 from pydantic import (
@@ -126,8 +126,14 @@ class EnqueteOut(BaseModel):
     synchro_intervalle_minutes: Optional[int]
 
 
+class AvisSynchroOut(BaseModel):
+    echec: bool = False
+    retard: Optional[Literal["aucune", "retard"]] = None
+
+
 class EnqueteAdminOut(EnqueteOut):
     responsable: Optional[CompteOut] = None
+    avis_synchro: AvisSynchroOut = AvisSynchroOut()
 
 
 class NiveauCreate(BaseModel):

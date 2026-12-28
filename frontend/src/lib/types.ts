@@ -50,7 +50,12 @@ export type Enquete = {
   synchro_intervalle_minutes: number | null;
 };
 
-export type EnqueteAdmin = Enquete & { responsable: Compte | null };
+export type AvisSynchro = { echec: boolean; retard: "aucune" | "retard" | null };
+
+export type EnqueteAdmin = Enquete & {
+  responsable: Compte | null;
+  avis_synchro: AvisSynchro;
+};
 
 export type MembreAdmin = { membre_id: number; username: string; niveau_id: number };
 

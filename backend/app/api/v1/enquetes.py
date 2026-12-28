@@ -12,6 +12,7 @@ from app.models.enquetes import Droit, Enquete, Membre
 from app.models.donnees import VariableEnquete
 from app.models.users import User
 from app.schemas.enquetes import (
+    AvisSynchroOut,
     EnqueteOut, ImportOut, VariableOut, VariableUpdate, SynchroOut, Planification, DemandeSynchro, VariablesImportantes, CodesRecus, ValeursRecues, MembreCreate, MembreOut, MembreUpdate, MoiOut,
     NiveauCreate, NiveauOut, NiveauUpdate, MembreEquipe, Recalcul,
 )
@@ -19,7 +20,7 @@ from app.services import enquetes as regles
 from app.services import tableaux, valeurs_recues
 from app.services import variables as variables_enquete
 from app.services.soumissions import reconvertir
-from app.services.synchro import demander, dernieres_synchros
+from app.services.synchro import avis, demander, dernieres_synchros
 
 router = APIRouter()
 
@@ -271,6 +272,13 @@ def lister_synchros(
     membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
 ):
     return dernieres_synchros(db, membre.enquete_id)
+
+
+@router.get("/{enquete_id}/synchros/avis", response_model=AvisSynchroOut)
+def lire_avis_de_synchro(
+    membre: Membre = Depends(responsable_des_regles), db: Session = Depends(get_db)
+):
+    return avis(db, membre.enquete)
 
 
 @router.put("/{enquete_id}/planification", response_model=EnqueteOut)

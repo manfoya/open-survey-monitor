@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ActionEnDialogue } from "@/composants/action-en-dialogue";
 import { Niveaux } from "@/composants/niveaux";
-import { ETATS_SYNCHRO, quand, Synchros } from "@/composants/synchros";
+import { AVIS_RETARD, ETATS_SYNCHRO, quand, Synchros } from "@/composants/synchros";
 import { Champ, Etiquette, Selection, TitreDePage } from "@/composants/ui";
 import { api } from "@/lib/api";
 import type {
@@ -329,6 +329,12 @@ export default async function Enquetes({
                   <span className="text-[15px]">
                     {SOURCES[e.type_source]}, {e.responsable?.username ?? "sans responsable"}
                   </span>
+                  {e.avis_synchro.echec ? (
+                    <strong className="block text-invalide">La dernière synchro a échoué.</strong>
+                  ) : null}
+                  {e.avis_synchro.retard ? (
+                    <strong className="block">{AVIS_RETARD[e.avis_synchro.retard]}</strong>
+                  ) : null}
                 </span>
                 <Etiquette>{STATUTS[e.statut]}</Etiquette>
               </Link>
