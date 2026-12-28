@@ -62,6 +62,16 @@ class CompteUpdate(BaseModel):
         return valeur if valeur is None else verifier_mot_de_passe(valeur)
 
 
+class MotDePasseIn(BaseModel):
+    """La personne change son propre mot de passe."""
+
+    actuel: str = Field(max_length=1000)
+    nouveau: str
+    appareil: str = Field("", max_length=200)
+
+    _nouveau = field_validator("nouveau")(verifier_mot_de_passe)
+
+
 class CompteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

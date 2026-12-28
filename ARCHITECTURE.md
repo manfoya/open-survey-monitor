@@ -37,6 +37,7 @@ Suivre des enquêtes de terrain venant d'outils différents (CSPro, Kobo, puis d
 ### Mots de passe et jetons
 - Un mot de passe fait 8 caractères minimum et 72 octets maximum, partout où on en crée un.
 - Changer un mot de passe rend invalides les jetons déjà émis pour ce compte.
+- Chacun, admin compris, change le sien (`POST /api/v1/auth/mot-de-passe`, page « Mon compte ») en donnant l'actuel. Les autres sessions sont fermées ; la demande rend un nouveau jeton pour celle-ci. Un mot de passe actuel faux compte comme un essai de connexion raté, sur le même compteur. Pour un admin, l'historique le note.
 - Essais ratés ralentis par identifiant, existant ou non : au cinquième d'affilée, attente de 2 secondes, doublée ensuite, 60 au plus. Un essai refusé ne l'allonge pas. Un appareil qui a déjà réussi à se connecter à ce compte (jeton `appareil`) a son propre compteur : un inconnu ne le bloque pas.
 
 ### Identifiants et textes saisis

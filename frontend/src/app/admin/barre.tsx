@@ -33,6 +33,13 @@ export function BarreAdmin({ nom }: { nom: string }) {
       </nav>
       <div className="ml-auto flex items-center gap-4 text-[15px]">
         <span className="hidden tab:inline">{nom}</span>
+        <Link
+          href="/mon-compte"
+          aria-current={chemin === "/mon-compte" ? "page" : undefined}
+          className="flex min-h-11 items-center underline"
+        >
+          Mon compte
+        </Link>
         <form action={seDeconnecter}>
           <button type="submit" className="min-h-11 underline">
             Se déconnecter

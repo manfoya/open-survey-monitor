@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Bouton } from "@/composants/ui";
@@ -15,6 +16,11 @@ export default async function SansEnquete() {
       <p className="mb-2">Le compte « {compte.username} » n&apos;est rattaché à aucune enquête.</p>
       <p className="mb-5">
         Demandez à votre responsable ou à l&apos;administrateur de vous ajouter.
+      </p>
+      <p className="mb-5">
+        <Link href="/mon-compte" className="underline">
+          Mon compte
+        </Link>
       </p>
       <form action={seDeconnecter}>
         <Bouton type="submit">Se déconnecter</Bouton>

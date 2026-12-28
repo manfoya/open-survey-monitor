@@ -14,15 +14,28 @@ from app.core.security import (
 )
 from app.models.users import User
 from app.schemas.demo import ModeDemo, SessionDemo
-from app.schemas.enquetes import CompteOut
-from app.schemas.token import Token
+from app.schemas.enquetes import CompteOut, MotDePasseIn
+from app.schemas.token import JetonNouveau, Token
 from app.services import connexion
 from app.services.comptes import par_identifiant
+from app.services.trace import tracer
 
 router = APIRouter()
 
 # Vérifiée quand le compte n'existe pas, pour que la réponse prenne le même temps.
 EMPREINTE_FACTICE = get_password_hash("aucun-compte-n-a-ce-mot-de-passe")
+
+def _reserver(db: Session, identifiant: str, appareil: str) -> str:
+    """Compte un essai de mot de passe, et le refuse s'il faut encore attendre."""
+    essai = connexion.cle(identifiant, appareil)
+    attente = connexion.reserver_essai(db, essai)
+    if attente:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Trop d'essais. Attendez {attente} secondes puis réessayez.",
+            headers={"Retry-After": str(attente)},
+        )
+    return essai
 
 @router.post("/login", response_model=Token)
 def login_for_access_token(
@@ -37,14 +50,7 @@ def login_for_access_token(
     """
     
     identifiant = form_data.username.lower()
-    essai = connexion.cle(identifiant, appareil)
-    attente = connexion.reserver_essai(db, essai)
-    if attente:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Trop d'essais. Attendez {attente} secondes puis réessayez.",
-            headers={"Retry-After": str(attente)},
-        )
+    essai = _reserver(db, identifiant, appareil)
 
     # 1. Recherche de l'utilisateur
     user = par_identifiant(db, identifiant)
@@ -81,6 +87,28 @@ def login_for_access_token(
 def lire_mon_compte(user: User = Depends(get_current_user)):
     """Qui est connecté, admin ou non."""
     return user
+
+
+@router.post("/mot-de-passe", response_model=JetonNouveau)
+def changer_mon_mot_de_passe(
+    donnees: MotDePasseIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Les jetons déjà émis deviennent invalides : la session en cours continue avec celui
+    qui est rendu.
+    """
+    essai = _reserver(db, user.username, donnees.appareil)
+    # Pas de 401 : la session reste valable.
+    if not verify_password(donnees.actuel, user.password_hash):
+        raise HTTPException(status_code=400, detail="Le mot de passe actuel est incorrect.")
+    user.password_hash = get_password_hash(donnees.nouveau)
+    if user.est_admin:
+        tracer(db, user, "Mot de passe changé", compte=user)
+    connexion.oublier(db, essai)
+    jeton = create_access_token(subject=user.username, password_hash=user.password_hash)
+    return {"access_token": jeton, "token_type": "bearer"}
 
 
 @router.get("/demo", response_model=ModeDemo)
