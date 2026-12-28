@@ -230,6 +230,11 @@ La synchro se lance par un bouton et de façon planifiée.
 - PostgreSQL refuse le caractère nul (U+0000) et les demi-caractères Unicode isolés : ils sont retirés à la lecture, et la synchro compte les soumissions concernées.
 - La synchro compte les lignes à statut non déclaré, à code agent inconnu, à date ou GPS illisible.
 
+### Avis de synchro
+Deux avis, sans e-mail, sur Suivi avec `gerer_regles` (`GET /{enquete_id}/synchros/avis`) et dans la liste des enquêtes de l'admin :
+- **échec** : la dernière synchro finie a échoué, même récente, quel que soit le statut de l'enquête ;
+- **retard** : enquête active et planifiée, sans synchro finie depuis plus de deux intervalles (comptés depuis la première demande s'il n'y en a aucune de finie). Sans aucune demande, « Aucune synchro pour le moment » s'affiche tout de suite : le processus crée les demandes, il n'a peut-être jamais démarré.
+
 ## 8. Contrôles qualité
 
 Une petite fonction par règle. Une règle par type et par enquête, inactive par défaut, réglée avec `gerer_regles`.
@@ -293,6 +298,12 @@ Seules les soumissions complètes et non supprimées ont une validité.
 - En production, le cookie de session exige HTTPS : sur une adresse `http://`, la connexion ne tient pas. Cette exigence est voulue.
 - Seule l'interface est publique, derrière nginx ; `docker-compose.yml` ne publie l'API et l'interface que sur `127.0.0.1`.
 - L'interface construite (réglage `standalone`) se lance par `npm start`, qui démarre son propre serveur. Voir `DEPLOYMENT.md`.
+
+### Surveillance
+`GET /api/v1/sante`, publique, et `/sante` sur l'interface, sans connexion : 200 si l'API, la base et le processus de synchro répondent, sinon 503, sans corps. Le processus est présent si son verrou est dans `pg_locks` ; il n'est pas compté avec `DEMO=1`. Réponse en 3 secondes environ, base bloquée comprise. Rien n'est écrit.
+
+### Sauvegarde
+`scripts/sauvegarde.sh` et `scripts/restauration.sh` (vers une base nouvelle seulement). Voir `DEPLOYMENT.md`.
 
 ### Portail de démonstration
 - Mode `DEMO=1`, éteint par défaut, sur une installation à part (`docker-compose.demo.yml`, sans worker). L'API refuse alors de démarrer si le nom de sa base ne finit pas par `_demo`.

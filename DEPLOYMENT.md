@@ -118,6 +118,101 @@ sudo certbot --nginx -d suivi.exemple.org                  # votre nom de domain
 Certbot ajoute le certificat, la redirection vers HTTPS et le renouvellement. L'API n'est
 pas exposée : le navigateur ne lui parle jamais.
 
+## Sauvegarder
+
+`scripts/sauvegarde.sh` lance `pg_dump` (format custom) dans le conteneur de la base et
+écrit un fichier `osm-AAAAMMJJ-HHMMSS.dump`, lisible par son propriétaire seul. En cas
+d'échec, il finit avec un code d'erreur, ne laisse pas de fichier incomplet et n'efface
+rien. Après un succès, les sauvegardes de 14 jours et plus sont effacées.
+
+| Variable | Sans elle |
+|---|---|
+| `OSM_COMPOSE` | le `docker-compose.yml` du dépôt |
+| `OSM_SERVICE` | `db` |
+| `OSM_BASE` | la base du conteneur (`POSTGRES_DB`) |
+| `OSM_UTILISATEUR` | l'utilisateur du conteneur (`POSTGRES_USER`) |
+| `OSM_DOSSIER` | `~/sauvegardes-osm` (un dossier par base) |
+
+### Chaque nuit
+
+Dans la crontab d'un utilisateur qui peut lancer Docker (`crontab -e`) :
+
+```cron
+MAILTO=vous@exemple.org
+0 2 * * * cd /chemin/open-survey-monitor && ./scripts/sauvegarde.sh > /dev/null
+```
+
+Lancez d'abord la commande à la main et vérifiez qu'un fichier apparaît. En cas d'échec,
+cron envoie le message à `MAILTO` si la machine sait envoyer des courriels : sinon,
+regardez régulièrement la date du dernier fichier.
+
+### Copier hors du serveur
+
+Un disque perdu emporte la base et ses sauvegardes. Depuis une autre machine, chaque jour :
+
+```sh
+rsync -a utilisateur@serveur:sauvegardes-osm/ ~/copies-osm/
+find ~/copies-osm -name 'osm-*.dump' -mtime +13 -delete
+```
+
+Ces fichiers contiennent les données des enquêtes : gardez-les sur une machine protégée.
+
+**Une enquête supprimée reste dans les sauvegardes jusqu'à 14 jours.** Plus longtemps si
+les sauvegardes échouent (rien n'est alors effacé) ou si les copies sont gardées
+davantage.
+
+### Garder `.env` à part
+
+La sauvegarde ne contient pas le fichier `.env`. Gardez-en une copie séparée des
+sauvegardes (gestionnaire de mots de passe, coffre). **Sans la même `SOURCE_SECRET_KEY`,
+les identifiants des sources enregistrés sont perdus** : il faut les ressaisir un par un.
+
+## Restaurer
+
+`scripts/restauration.sh FICHIER NOUVELLE_BASE` restaure toujours dans une base nouvelle :
+il refuse une base qui existe, et n'écrase donc rien. Le nom de la base s'écrit en
+minuscules, chiffres et `_`.
+
+1. Sur un serveur neuf, installer le dépôt et remettre le fichier `.env`.
+2. Arrêter ce qui écrit, et démarrer la base seule :
+
+   ```sh
+   docker compose stop frontend backend worker
+   docker compose up -d db
+   ```
+
+3. Restaurer (attendre quelques secondes si la base démarre) :
+
+   ```sh
+   ./scripts/restauration.sh ~/sauvegardes-osm/osm-AAAAMMJJ-HHMMSS.dump osm_restauree
+   ```
+
+4. Dans `.env`, ajouter ou changer `POSTGRES_DB=osm_restauree`.
+5. Relancer : `docker compose up -d`. Les migrations plus récentes que la sauvegarde
+   s'appliquent au démarrage.
+6. Vérifier la connexion, les enquêtes, puis `/sante`. L'ancienne base reste dans le
+   serveur PostgreSQL : ne la retirer qu'après ces vérifications.
+
+Faites un essai de restauration de temps en temps : c'est la seule preuve qu'une
+sauvegarde sert.
+
+## Surveiller
+
+`https://suivi.exemple.org/sante`, sans connexion, répond **200** si l'API, la base et le
+processus de synchro répondent, et **503** sinon, en quelques secondes et sans détail.
+Elle n'écrit rien.
+
+Faites-la appeler toutes les quelques minutes **depuis une autre machine** (un service de
+surveillance, ou cron) : un serveur éteint ne prévient pas lui-même.
+
+```cron
+MAILTO=vous@exemple.org
+*/5 * * * * curl -fsS -o /dev/null --max-time 10 https://suivi.exemple.org/sante
+```
+
+Un processus de synchro figé mais toujours connecté à la base compte comme présent :
+l'avis « La synchro automatique est en retard » de l'application le signale.
+
 ## Portail de démonstration
 
 Une installation à part, où un visiteur choisit un rôle (directrice, superviseur,
