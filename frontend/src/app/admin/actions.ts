@@ -51,6 +51,17 @@ export async function changerStatut(enqueteId: number, statut: StatutEnquete) {
   });
 }
 
+export async function supprimerEnquete(enqueteId: number, donnees: FormData) {
+  return tenter(async () => {
+    // Le nom part tel quel : le serveur veut le nom exact.
+    await api(`/admin/enquetes/${entier(enqueteId)}/suppression`, {
+      method: "POST",
+      corps: { nom: String(donnees.get("nom") ?? "") },
+    });
+    return "/admin/enquetes";
+  });
+}
+
 export async function renommerEnquete(enqueteId: number, donnees: FormData) {
   return tenter(async () => {
     await api(`/admin/enquetes/${entier(enqueteId)}`, {

@@ -169,3 +169,15 @@ test("une session fermée par la remise à zéro est expliquée", async ({ page,
   await expect(page.getByText("ou la démonstration a été remise à zéro")).toBeVisible();
   await expect(page.locator("button[name=role]")).toHaveCount(4);
 });
+
+test("Mon compte s'ouvre, et le changement de mot de passe est refusé sur la page", async ({
+  page,
+}) => {
+  await entrer(page, "Directrice");
+  await page.getByRole("link", { name: "Mon compte" }).click();
+  await page.getByLabel("Mot de passe actuel").fill("Peu-importe-1");
+  await page.getByLabel(/^Nouveau mot de passe/).fill("Autre-mot-de-passe-3");
+  await page.getByLabel("Confirmez le nouveau mot de passe").fill("Autre-mot-de-passe-3");
+  await page.getByRole("button", { name: "Changer le mot de passe" }).click();
+  await expect(refus(page)).toBeVisible();
+});

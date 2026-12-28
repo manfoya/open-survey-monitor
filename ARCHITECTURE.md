@@ -97,6 +97,7 @@ Le niveau 1 a tous les droits. Pour les autres niveaux, c'est le responsable pri
 - Seul l'admin change le statut : `preparation` vers `active` ou `terminee` (enquête abandonnée), `active` vers `terminee`, et `terminee` vers `active` (réouverture). Il n'y a pas de retour à `preparation`.
 - Pour activer ou rouvrir une enquête, il faut au moins 2 niveaux et un responsable principal actif, dont le compte est actif.
 - Une enquête terminée est en lecture seule.
+- L'admin peut supprimer définitivement une enquête terminée, sans synchro en attente ou en cours, en retapant son nom exact (`GET` puis `POST /admin/enquetes/{id}/suppression` ; le `GET` ne donne que le nombre de fiches et de membres). La ligne de l'enquête est verrouillée avant la vérification, et tout part en une transaction. Les comptes restent. L'historique garde qui, quand et le nom. **Une nouvelle table liée à une enquête s'ajoute à `supprimer_enquete`** (`services/enquetes.py`).
 
 ### Participation à plusieurs enquêtes
 - Chaque niveau a une option `multi_enquetes`, y compris celui des enquêteurs. Le responsable principal décide.
