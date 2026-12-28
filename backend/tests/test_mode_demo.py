@@ -107,7 +107,7 @@ def test_every_write_route_is_refused_before_it_runs(demo):
         assert reponse.status_code == 403, (methode, chemin)
         assert reponse.json()["detail"] == RIEN_ENREGISTRE
         essais += 1
-    assert essais > 50
+    assert essais > 30
 
 
 def test_other_methods_on_the_entry_are_refused(demo):

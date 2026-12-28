@@ -25,11 +25,10 @@ def test_login_returns_a_usable_token(client, first_user_env):
     assert response.json()["token_type"] == "bearer"
 
     token = response.json()["access_token"]
-    me = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})
+    me = client.get("/api/v1/auth/moi", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     assert me.json()["username"] == first_user_env["username"]
     assert me.json()["est_admin"] is True
-    assert me.json()["role"] is None
 
 
 @pytest.mark.parametrize(
@@ -57,32 +56,32 @@ def test_inactive_account_cannot_log_in(client, db, first_user_env):
 def test_token_of_a_deactivated_account_is_refused(client, db, first_user_env):
     token = client.post(LOGIN_URL, data=first_user_env).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
-    assert client.get("/api/v1/users/me", headers=headers).status_code == 200
+    assert client.get("/api/v1/auth/moi", headers=headers).status_code == 200
 
     db.query(User).update({User.est_actif: False})
     db.commit()
 
-    assert client.get("/api/v1/users/me", headers=headers).status_code == 401
+    assert client.get("/api/v1/auth/moi", headers=headers).status_code == 401
 
 
 def test_changing_the_password_invalidates_issued_tokens(client, db, first_user_env):
     ancien = client.post(LOGIN_URL, data=first_user_env).json()["access_token"]
     headers = {"Authorization": f"Bearer {ancien}"}
-    moi = client.get("/api/v1/users/me", headers=headers).json()
+    moi = db.query(User).filter_by(username=first_user_env["username"]).one()
     autre = entetes(admin(db, "autre.admin"))
     nouveau = "Nouveau-mot-de-passe-2"
 
-    client.patch(f"/api/v1/admin/comptes/{moi['id']}", headers=autre, json={"password": nouveau})
+    client.patch(f"/api/v1/admin/comptes/{moi.id}", headers=autre, json={"password": nouveau})
 
-    assert client.get("/api/v1/users/me", headers=headers).status_code == 401
+    assert client.get("/api/v1/auth/moi", headers=headers).status_code == 401
     jeton = client.post(LOGIN_URL, data={**first_user_env, "password": nouveau}).json()
     headers = {"Authorization": f"Bearer {jeton['access_token']}"}
-    assert client.get("/api/v1/users/me", headers=headers).status_code == 200
+    assert client.get("/api/v1/auth/moi", headers=headers).status_code == 200
 
 
 def test_token_without_password_fingerprint_is_refused(client, first_user_env):
     jeton = jwt.encode({"sub": first_user_env["username"]}, SECRET_KEY, algorithm="HS256")
 
-    reponse = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {jeton}"})
+    reponse = client.get("/api/v1/auth/moi", headers={"Authorization": f"Bearer {jeton}"})
 
     assert reponse.status_code == 401

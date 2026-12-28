@@ -23,7 +23,7 @@ ROLES = {
 
 ENTREE = "/api/v1/auth/demo"
 LECTURES = {"GET", "HEAD", "OPTIONS"}
-# Le seul GET ouvert à ces rôles qui écrit dans la base : il laisse une trace.
+# Le seul GET qui écrit dans la base : il laisse une trace.
 EXPORT = re.compile(r"/soumissions/export\.xlsx/?$")
 
 

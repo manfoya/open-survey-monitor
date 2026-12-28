@@ -43,16 +43,6 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     return user
 
-def get_ancien_user(current_user: User = Depends(get_current_user)):
-    """
-    Routes de l'ancien modèle : réservées aux comptes qui ont un rôle.
-    Les admins ne voient aucune donnée, et un compte sans rôle n'appartient
-    qu'aux nouvelles enquêtes.
-    """
-    if current_user.est_admin or current_user.role is None:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé.")
-    return current_user
-
 def get_admin(current_user: User = Depends(get_current_user)):
     if not current_user.est_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Réservé aux administrateurs.")

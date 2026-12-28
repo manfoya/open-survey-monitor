@@ -9,6 +9,8 @@ from tests.conftest import BACKEND_DIR
 
 REVISION = "a1f3c9d27b40"
 PRECEDENTE = "684e78f11427"
+# Dernière révision qui a encore les tables de l'ancienne application.
+AVANT_NETTOYAGE = "b1e7c4a9d250"
 NOUVELLES_TABLES = {
     "enquetes", "niveaux", "membres", "variables", "modalites", "soumissions", "synchros",
     "regles", "controles", "evaluations", "zones", "affectations", "quotas", "objectifs_quota",
@@ -48,6 +50,9 @@ def test_migration_down_and_up(db, database):
         # Le compte inactif reste bloqué.
         assert not verify_password(mot_de_passe, comptes["inactif.fictif"].password_hash)
     finally:
+        alembic("upgrade", AVANT_NETTOYAGE)
+        with database.begin() as conn:
+            conn.execute(text("UPDATE users SET role = NULL"))
         alembic("upgrade", "head")
 
     assert NOUVELLES_TABLES <= set(inspect(database).get_table_names())
